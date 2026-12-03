@@ -167,6 +167,19 @@ function buildMessages(niveau, jahr, sorteId, text, modus, bereiche) {
       counts.push('Unter «bereiche» genau ein Eintrag pro genanntem Bereich (' + stilB.join(', ') + '), höchstens 2 Hinweise je Bereich.');
     }
   }
+  if (!L.kurz) {
+    const ab = ausbau(niveau);
+    fields.push('  "schritte": [ "kurzer, konkreter Auftrag im Imperativ" ]');
+    counts.push('Unter «schritte» genau ' + ab.schritte + ' Einträge: die wichtigsten Überarbeitungsschritte, der wichtigste zuerst, konkret und in einfachen Worten.');
+    if (ab.umform && stilB.length) {
+      fields.push('  "umformulierungen": [ { "statt": "wörtliches Zitat aus dem Text, höchstens 12 Wörter", "besser": "eine bessere Formulierung", "grund": "ein kurzer Satz" } ]');
+      counts.push('Unter «umformulierungen» höchstens 2 Einträge: nur einzelne Sätze oder Satzteile, nie den ganzen Text.');
+    }
+    if (ab.wort === 'voll' && has('wortwahl')) {
+      fields.push('  "wortalternativen": [ { "wort": "Wort wörtlich aus dem Text", "alternativen": ["Alternative 1", "Alternative 2"] } ]');
+      counts.push('Unter «wortalternativen» höchstens 3 Einträge mit je 2–3 passenden Alternativen für blasse oder wiederholte Wörter.');
+    }
+  }
   if (has('rechtschreibung')) {
     fields.push('  "rechtschreibung": [ { "falsch": "Wort oder kurze Wortgruppe wie im Text", "richtig": "korrekte Schreibung", "regel": "kurze Erklärung, höchstens 12 Wörter" } ]');
     counts.push('Unter «rechtschreibung» höchstens ' + L.maxFehler + ' Einträge, die wichtigsten zuerst.');
@@ -181,7 +194,7 @@ function buildMessages(niveau, jahr, sorteId, text, modus, bereiche) {
     bereichText,
     '',
     'Regeln:',
-    '- Gib KEINE Note und schreibe den Text NICHT um. Die Schülerin bzw. der Schüler soll selbst überarbeiten. Ein kurzes Beispiel in einem Tipp ist erlaubt.',
+    '- Gib KEINE Note und schreibe den Text NICHT um. Die Schülerin bzw. der Schüler soll selbst überarbeiten. Ein kurzes Beispiel in einem Tipp oder unter «umformulierungen» ist erlaubt.',
     '- Zitiere Textstellen wörtlich und kurz (höchstens 8 Wörter).',
     '- Rechtschreibung: Führe nur Fehler auf, bei denen du dir sicher bist, und schreibe das falsche Wort EXAKT so, wie es im Text steht. Wenn du unsicher bist, lasse den Eintrag weg. Schweizer Schreibweisen (z. B. «Grüsse», «Strasse») sind richtig. Erfinde keine Fehler. Wenn es keine gibt, gib eine leere Liste zurück.',
     '- Mundart oder Umgangssprache, wo Hochdeutsch erwartet wird, gehört in «Stil und Ton» (falls genannt) und nicht zur Rechtschreibung.',
@@ -257,7 +270,7 @@ function normStatus(x) {
 
 function cleanFeedback(fb, text, niveau, modus, bereiche) {
   const L = limits(niveau, modus);
-  const out = { kurzfazit: str(fb && fb.kurzfazit), gelingt: [], textsorte: [], verbessern: [], bereiche: [], rechtschreibung: [], verworfen: 0 };
+  const out = { kurzfazit: str(fb && fb.kurzfazit), gelingt: [], textsorte: [], verbessern: [], bereiche: [], rechtschreibung: [], umform: [], wortalt: [], schritte: [], verworfen: 0 };
   arr(fb && fb.gelingt).slice(0, L.maxGelingt).forEach(g => {
     if (g && str(g.punkt)) out.gelingt.push({ punkt: str(g.punkt), stelle: str(g.stelle) });
   });
@@ -290,6 +303,20 @@ function cleanFeedback(fb, text, niveau, modus, bereiche) {
     out.rechtschreibung.push({ falsch: f, richtig: ri, regel: str(r.regel) });
   });
   out.rechtschreibung = out.rechtschreibung.slice(0, L.maxFehler);
+  if (!L.kurz) {
+    const ab = ausbau(niveau);
+    arr(fb && fb.schritte).forEach(x => { if (str(x)) out.schritte.push(str(x)); });
+    out.schritte = out.schritte.slice(0, ab.schritte);
+    if (ab.umform) arr(fb && fb.umformulierungen).slice(0, 2).forEach(u => {
+      const a = str(u && u.statt), b = str(u && u.besser);
+      if (a && b && String(text).includes(a)) out.umform.push({ statt: a, besser: b, grund: str(u.grund) });
+    });
+    if (ab.wort === 'voll' && has('wortwahl')) arr(fb && fb.wortalternativen).slice(0, 3).forEach(w => {
+      const wo = str(w && w.wort);
+      const al = arr(w && w.alternativen).map(str).filter(Boolean).slice(0, 3);
+      if (wo && al.length && String(text).toLowerCase().includes(wo.toLowerCase())) out.wortalt.push({ wort: wo, alternativen: al });
+    });
+  }
   return out;
 }
 
@@ -306,6 +333,97 @@ function estimateCost(model, usage) {
   if (!p || !usage) return null;
   const inT = usage.prompt_tokens || 0, outT = usage.completion_tokens || 0;
   return { inT, outT, usd: (inT * p.input + outT * p.output) / 1e6 };
+}
+
+/* ===== Ausbau je Niveau (nur «Ausführlich») ===== */
+function ausbau(niveau) {
+  if (niveau === 'A') return { umform: true, wort: 'voll', zahlen: true, schritte: 3 };
+  if (niveau === 'B') return { umform: false, wort: 'kurz', zahlen: false, schritte: 3 };
+  return { umform: false, wort: null, zahlen: false, schritte: 2 };
+}
+
+function saetze(t) { return (String(t).match(/[^.!?\n]+[.!?]*/g) || []).map(x => x.trim()).filter(x => /\p{L}/u.test(x)); }
+function wortListe(t) { return String(t).match(/\p{L}[\p{L}'’-]*/gu) || []; }
+const STOP = new Set('der die das den dem des ein eine einen einem einer eines und oder aber auch dass wir ich du er sie es ihr euch uns mich mir dich dir ihm ihn ihnen sich mit von zu zum zur im in an auf aus bei nach für über unter vor um durch ohne gegen bis als wie wenn weil dann dort da hier war waren ist sind hat haben hatte hatten wurde wurden wird werden nicht kein keine mein meine meinen meinem meiner noch schon nur so am vom beim ins ans aufs fürs'.split(' '));
+const ALLERWELT = new Set('sehr machen mache machst macht machte machten gemacht tun tut tat getan gehen gehe gehst geht ging gingen gegangen toll tolle tollen schön schöne schönen schöner schönes nett nette netten gut gute guten guter cool coole super mega krass irgendwie eigentlich halt etwas ding dinge'.split(' '));
+
+function wortschatz(text) {
+  const cnt = {};
+  wortListe(text).forEach(x => { x = x.toLowerCase(); cnt[x] = (cnt[x] || 0) + 1; });
+  const keys = Object.keys(cnt);
+  const top = (list, n) => list.sort((a, b) => cnt[b] - cnt[a]).slice(0, n).map(k => ({ wort: k, n: cnt[k] }));
+  return {
+    haeufig: top(keys.filter(k => k.length >= 4 && !STOP.has(k) && !ALLERWELT.has(k) && cnt[k] >= 3), 5),
+    allerwelt: top(keys.filter(k => ALLERWELT.has(k)), 6)
+  };
+}
+
+function satzZahlen(text) {
+  const sx = saetze(text);
+  const lens = sx.map(x => countWords(x));
+  const n = sx.length;
+  const anf = {};
+  sx.forEach(x => { const w = (wortListe(x)[0] || '').toLowerCase(); if (w) anf[w] = (anf[w] || 0) + 1; });
+  const gleich = Object.keys(anf).filter(k => anf[k] >= 2 && n >= 4).map(k => ({ wort: k, n: anf[k] })).sort((a, b) => b.n - a.n);
+  return {
+    n: n, lens: lens, sx: sx,
+    avg: n ? Math.round(lens.reduce((a, b) => a + b, 0) / n * 10) / 10 : 0,
+    min: n ? Math.min.apply(null, lens) : 0, max: n ? Math.max.apply(null, lens) : 0,
+    gleich: gleich
+  };
+}
+
+// Textstellen im Schülertext finden (ganze Wörter, genau wie geschrieben)
+function stellenSuche(text, needle, alle) {
+  const n = String(needle || '').replace(/^[\s«»"„“”'…\.]+|[\s«»"„“”'…\.]+$/g, '');
+  if (!n) return [];
+  const re = new RegExp('(^|[^\\p{L}])(' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?![\\p{L}])', 'gu');
+  const out = [];
+  let m;
+  while ((m = re.exec(text))) {
+    const a = m.index + m[1].length;
+    out.push([a, a + m[2].length]);
+    if (!alle) break;
+    re.lastIndex = a + m[2].length;
+  }
+  return out;
+}
+
+function annoMarks(text, fb, hadRs) {
+  const marks = [];
+  const frei = (a, b) => !marks.some(m => a < m.e && b > m.s);
+  const add = (list, kind, note) => list.forEach(r => { if (frei(r[0], r[1])) marks.push({ s: r[0], e: r[1], kind: kind, note: note }); });
+  if (hadRs) fb.rechtschreibung.forEach(x => add(stellenSuche(text, x.falsch, true), 'r', '«' + x.falsch + '» → «' + x.richtig + '»' + (x.regel ? '. ' + x.regel : '')));
+  const tipps = fb.verbessern.slice();
+  fb.bereiche.forEach(b => b.hinweise.forEach(h => tipps.push(h)));
+  tipps.forEach(v => { if (v.stelle) add(stellenSuche(text, v.stelle, false), 'y', v.tipp); });
+  fb.gelingt.forEach(g => { if (g.stelle) add(stellenSuche(text, g.stelle, false), 'g', g.punkt); });
+  marks.sort((a, b) => a.s - b.s);
+  return marks;
+}
+
+// Verweise auf Übungskapitel im Grammatik Trainer (aus den Rückmeldungen abgeleitet)
+const UEBEN_REGELN = [
+  { id: 'nomen', re: /grossschreib|kleinschreib|schreibt man gross|schreibt man klein|nomen|substantiv/i, grund: 'Gross- und Kleinschreibung' },
+  { id: 'komma', re: /komma|zeichensetz/i, grund: 'Kommasetzung' },
+  { id: 'nsarten', re: /\bdass\b|nebensatz|relativsatz/i, grund: 'Nebensätze und «dass»' },
+  { id: 'satzarten', re: /satzanfang|satzbau|satzverbind|satzvielfalt|satzlänge|satzarten|aneinanderreih/i, grund: 'Satzbau und Satzarten' },
+  { id: 'verb', re: /zeitform|präteritum|perfekt|präsens|verb/i, grund: 'Verben und Zeitformen' },
+  { id: 'adjektiv', re: /adjektiv/i, grund: 'Adjektive' },
+  { id: 'faelle', re: /dativ|akkusativ|genitiv|\bfall\b|fälle/i, grund: 'Die 4 Fälle' },
+  { id: 'rede', re: /wörtliche rede|direkte rede|indirekte rede/i, grund: 'Direkte und indirekte Rede' }
+];
+function uebungen(fb, hadRs, verfuegbar) {
+  const quellen = [];
+  if (hadRs) fb.rechtschreibung.forEach(x => quellen.push(x.regel + ' ' + x.falsch));
+  fb.verbessern.forEach(v => quellen.push(v.tipp));
+  fb.bereiche.forEach(b => b.hinweise.forEach(h => quellen.push(h.tipp)));
+  const res = [];
+  UEBEN_REGELN.forEach(r => {
+    const n = quellen.filter(q => r.re.test(q)).length;
+    if (n && (!verfuegbar || verfuegbar(r.id))) res.push({ id: r.id, grund: r.grund, n: n });
+  });
+  return res.sort((a, b) => b.n - a.n).slice(0, 3);
 }
 
 const BEISPIEL = {
@@ -326,7 +444,7 @@ const st = {
   fb: null, fbReal: false, meta: null, cmp: null, hadRs: false, fbModus: 'kurz',
   loading: false, err: '', expl: {}, explBusy: {}, explN: 0, items: [], ctx: null, prev: null,
   key: '', modelKurz: 'mistral-small-2603', modelAusf: 'mistral-small-2603', testmode: true,
-  photo: '', photoPdf: '', photoMethod: 'ocr', modelFoto: 'mistral-small-2603', photoBusy: false, fromPhoto: false, photoOrig: '', photoOk: false, photoDemo: false
+  fbText: '', fbNiv: '', marks: [], photo: '', photoPdf: '', photoMethod: 'ocr', modelFoto: 'mistral-small-2603', photoBusy: false, fromPhoto: false, photoOrig: '', photoOk: false, photoDemo: false
 };
 try { st.key = localStorage.getItem('tfd_key') || ''; } catch (e) {}
 
@@ -368,7 +486,20 @@ function injectCss() {
     '.sc .sc-sub{color:var(--muted);margin:.2rem 0 0}',
     '.sc .sc-photo{border:1.5px dashed var(--line2);border-radius:.7rem;padding:.7rem;margin-bottom:.8rem}',
     '.sc .sc-photo img{max-width:100%;max-height:240px;border-radius:.5rem;display:block;margin:.5rem 0}',
-    '.sc .sc-hint{background:var(--warn-l);border:1px solid #fde68a;border-radius:.6rem;padding:.6rem .8rem;margin-top:.6rem;font-size:.92rem}'
+    '.sc .sc-hint{background:var(--warn-l);border:1px solid #fde68a;border-radius:.6rem;padding:.6rem .8rem;margin-top:.6rem;font-size:.92rem}',
+    '.sc .sc-anno{white-space:pre-wrap;line-height:1.9;font-size:1.02rem}',
+    '.sc mark.sc-m{cursor:pointer;border-radius:.3rem;padding:.05rem .15rem;color:inherit;border-bottom:2px solid}',
+    '.sc mark.sc-m-r{background:#fee2e2;border-color:var(--bad)}.sc mark.sc-m-y{background:#fef3c7;border-color:var(--warn)}.sc mark.sc-m-g{background:#dcfce7;border-color:var(--ok)}',
+    '.sc .sc-legend{display:flex;gap:.5rem;flex-wrap:wrap;font-size:.82rem;margin:.5rem 0}.sc .sc-legend mark{cursor:default}',
+    '.sc .sc-anno-box{margin-top:.6rem;padding:.6rem .8rem;border-radius:.6rem;background:var(--primary-l);font-size:.94rem}',
+    '.sc .sc-anno-box.sc-ab-r{background:#fee2e2}.sc .sc-anno-box.sc-ab-y{background:#fef3c7}.sc .sc-anno-box.sc-ab-g{background:#dcfce7}',
+    '.sc ol.sc-steps{margin:0;padding-left:1.3rem}.sc ol.sc-steps li{margin-bottom:.5rem;font-weight:600}',
+    '.sc .sc-um{margin-bottom:.8rem;padding:.6rem .8rem;border:1px solid var(--line2);border-radius:.6rem}',
+    '.sc .sc-um .st{color:var(--bad)}.sc .sc-um .be{color:var(--ok);font-weight:700}',
+    '.sc .sc-sl{display:grid;grid-template-columns:1.4rem 1fr 1.8rem;gap:.4rem;align-items:center;margin:.25rem 0;font-size:.85rem;color:var(--muted)}',
+    '.sc .sc-sl .b{height:.7rem;background:var(--line2);border-radius:999px;overflow:hidden}.sc .sc-sl .b i{display:block;height:100%;background:var(--primary)}',
+    '.sc .sc-ue{display:flex;gap:.6rem;align-items:center;justify-content:space-between;margin-bottom:.6rem;flex-wrap:wrap}',
+    '.sc .sc-tag{display:inline-block;padding:.05rem .5rem;border-radius:999px;background:var(--line2);font-size:.85rem;margin:0 .25rem .25rem 0}'
   ].join('\n');
   document.head.appendChild(s);
 }
@@ -398,6 +529,15 @@ function expBtn(item) {
 function stelleHtml(s) { return s ? ' <q>«' + E(s) + '»</q>' : ''; }
 function card(title, inner, cls) { return '<div class="card' + (cls ? ' ' + cls : '') + '"><h3 style="margin-top:0">' + E(title) + '</h3>' + inner + '</div>'; }
 
+function annoHtml(text, marks) {
+  let out = '', pos = 0;
+  marks.forEach((m, i) => {
+    out += E(text.slice(pos, m.s)) + '<mark class="sc-m sc-m-' + m.kind + '" data-a="sc-mark" data-v="' + i + '" tabindex="0" role="button">' + E(text.slice(m.s, m.e)) + '</mark>';
+    pos = m.e;
+  });
+  return out + E(text.slice(pos));
+}
+
 function resultHtml() {
   const fb = st.fb;
   if (!fb) return '';
@@ -406,6 +546,16 @@ function resultHtml() {
   if (!st.fbReal) h += '<div class="sc-banner">Vorschau: Das ist ein <b>Beispiel-Feedback</b> zum Beispieltext. Es gehört nicht zu deinem Text. Mit einem Mistral-Key (ganz unten) gibt es echtes Feedback.</div>';
   if (fb.kurzfazit) h += card('Kurzfazit', E(fb.kurzfazit), 'sc-hl');
   if (st.cmp) h += card('Seit dem letzten Mal', E(st.cmp.behoben + ' von ' + st.cmp.vorher + ' Fehlern behoben' + (st.cmp.neu ? ', ' + st.cmp.neu + ' neu dazugekommen.' : '.')), 'sc-hl');
+  const ab = ausbau(st.fbNiv || S.niv);
+  const lang = st.fbModus !== 'kurz';
+  if (lang && fb.schritte.length) h += card('Deine nächsten Schritte', '<ol class="sc-steps">' + fb.schritte.map(x => '<li>' + E(x) + '</li>').join('') + '</ol>', 'sc-hl');
+  st.marks = [];
+  if (lang && st.fbText) {
+    st.marks = annoMarks(st.fbText, fb, st.hadRs);
+    if (st.marks.length) h += card('Dein Text mit Markierungen',
+      '<div class="sc-legend"><mark class="sc-m sc-m-r">Fehler</mark><mark class="sc-m sc-m-y">Tipp</mark><mark class="sc-m sc-m-g">gelingt</mark><span class="muted">Tippe auf eine markierte Stelle.</span></div>' +
+      '<div class="sc-anno">' + annoHtml(st.fbText, st.marks) + '</div><div class="sc-anno-box" id="sc-anno-box">Tippe auf eine markierte Stelle, dann steht hier der Kommentar.</div>');
+  }
   if (fb.gelingt.length) h += card('Das gelingt schon', '<ul class="sc-list">' + fb.gelingt.map(g => '<li>' + E(g.punkt) + stelleHtml(g.stelle) + '</li>').join('') + '</ul>');
   if (fb.textsorte.length) h += card('Check: Textsorte', fb.textsorte.map(t => '<div class="sc-check"><span class="sc-badge sc-b-' + t.status + '">' + MERKMAL_LABEL[t.status] + '</span><span class="t">' + E(t.merkmal) + '</span>' + (t.begruendung ? '<div class="d">' + E(t.begruendung) + '</div>' : '') + '</div>').join(''));
   if (fb.verbessern.length) {
@@ -418,6 +568,28 @@ function resultHtml() {
       '<div class="sc-bw"><span class="sc-badge sc-b-' + b.status + '">' + STATUS_LABEL[b.status] + '</span><span>' + E(b.bewertung) + '</span></div>' +
       (b.hinweise.length ? '<ul class="sc-list">' + b.hinweise.map(x => '<li>' + E(x.tipp) + stelleHtml(x.stelle) + expBtn({ kind: 'tipp', tipp: x.tipp, stelle: x.stelle, bereich: b.bereich }) + '</li>').join('') + '</ul>' : ''));
   });
+  if (lang && ab.umform && fb.umform.length) h += card('So könntest du es umformulieren',
+    fb.umform.map(u => '<div class="sc-um"><div class="st">Statt: «' + E(u.statt) + '»</div><div class="be">Besser: «' + E(u.besser) + '»</div>' + (u.grund ? '<div class="muted">' + E(u.grund) + '</div>' : '') + '</div>').join('') +
+    '<div class="muted">Das sind Anregungen. Formuliere in deinen eigenen Worten.</div>');
+  if (lang && ab.wort && st.fbText) {
+    const wsch = wortschatz(st.fbText);
+    let inner = '';
+    inner += wsch.haeufig.length ? '<p style="margin-top:0"><b>Oft verwendet:</b> ' + wsch.haeufig.map(x => '<span class="sc-tag">«' + E(x.wort) + '» ×' + x.n + '</span>').join('') + '</p>' : '';
+    inner += wsch.allerwelt.length ? '<p><b>Allerweltswörter</b> wirken oft blass. Prüfe, ob dir ein genaueres Wort einfällt:<br>' + wsch.allerwelt.map(x => '<span class="sc-tag">«' + E(x.wort) + '» ×' + x.n + '</span>').join('') + '</p>' : '';
+    if (ab.wort === 'voll' && fb.wortalt.length) inner += '<p><b>Ideen für genauere Wörter:</b></p><ul class="sc-list">' + fb.wortalt.map(w => '<li>«' + E(w.wort) + '» → ' + w.alternativen.map(E).join(', ') + '</li>').join('') + '</ul>';
+    if (!inner) inner = 'Keine auffälligen Wiederholungen. Gut!';
+    h += card('Wortschatz-Check', inner);
+  }
+  if (lang && ab.zahlen && st.fbText) {
+    const z = satzZahlen(st.fbText);
+    if (z.n) {
+      let inner = '<p style="margin-top:0"><b>' + z.n + ' Sätze</b> · durchschnittlich ' + String(z.avg).replace('.', ',') + ' Wörter pro Satz · kürzester Satz ' + z.min + ', längster ' + z.max + ' Wörter.</p>' +
+        z.lens.map((n, i) => '<div class="sc-sl"><span>' + (i + 1) + '</span><div class="b"><i style="width:' + Math.round(n / z.max * 100) + '%"></i></div><span>' + n + '</span></div>').join('') +
+        '<div class="muted" style="margin-top:.4rem">Jede Zeile ist ein Satz. Wechsle kurze und lange Sätze ab, dann liest sich der Text lebendiger.</div>';
+      if (z.gleich.length) inner += '<p><b>Gleiche Satzanfänge:</b> ' + z.gleich.map(g => g.n + ' Sätze beginnen mit «' + E(g.wort.charAt(0).toUpperCase() + g.wort.slice(1)) + '»').join(', ') + '. Versuche es einmal anders.</p>';
+      h += card('Satzbau in Zahlen', inner);
+    }
+  }
   if (st.hadRs) {
     let inner;
     if (fb.rechtschreibung.length) {
@@ -430,6 +602,15 @@ function resultHtml() {
       }).join('') + '</table>';
     } else inner = 'Es wurden keine sicheren Fehler gefunden.';
     h += card('Rechtschreibung', inner);
+  }
+  if (lang) {
+    const ue = uebungen(fb, st.hadRs, id => window.GT && window.GT.chapters && window.GT.chapters[id]);
+    if (ue.length) {
+      const keyOf = id => ((window.GT.WORT || []).some(c => c[1] === id) ? 'wort' : 'satz');
+      const nm = id => { const c = [].concat(window.GT.WORT || [], window.GT.SATZ || []).filter(x => x[1] === id)[0]; return c ? c[0] : id; };
+      h += card('Das kannst du üben', ue.map(u => '<div class="sc-ue"><div><b>' + E(nm(u.id)) + '</b><div class="muted">Wegen: ' + E(u.grund) + '</div></div>' +
+        '<span><button type="button" class="btn sm" data-a="theorie" data-t="' + keyOf(u.id) + '" data-v="' + u.id + '">Theorie</button> <button type="button" class="btn sm primary" data-a="config" data-t="' + keyOf(u.id) + '" data-v="' + u.id + '">Üben →</button></span></div>').join(''));
+    }
   }
   if (st.fromPhoto) h += '<div class="card sc-ai">Dieser Text stammt aus einem Foto. Lesefehler bei der Abschrift sind möglich.</div>';
   h += '<div class="card sc-ai">' + E(KI_HINWEIS) + '</div>';
@@ -509,8 +690,18 @@ function demoRaw(bereiche, mo) {
       : [{ tipp: 'Beantworte noch die Frage «Warum?»: Weshalb habt ihr die Reise gemacht?', stelle: 'Am Montag sind wir' }, { tipp: 'Teile den Text in zwei bis drei Abschnitte auf.', stelle: '' }],
     bereiche: STIL_BEREICHE.map((b, i) => ({
       bereich: b, status: ['teilweise', 'teilweise', 'gut', 'teilweise'][i], bewertung: 'Beispiel: Hier steht ein kurzer Satz zur Einschätzung.',
-      hinweise: [{ tipp: 'Beispiel-Hinweis zu «' + bereichName(b) + '»: Versuche, ein anderes Wort oder eine andere Satzform zu wählen.', stelle: 'sehr lustig' }]
+      hinweise: [{ tipp: {
+        satzbau: 'Beginne nicht mehrere Sätze gleich. Variiere die Satzanfänge, dann liest sich der Satzbau abwechslungsreicher.',
+        wortwahl: 'Ersetze «sehr schön» durch ein genaueres Wort.',
+        stil: 'In einem Bericht bleibst du sachlich. Streiche deine persönliche Wertung.',
+        grammatik: 'Setze vor «weil» ein Komma.' }[b], stelle: { satzbau: 'Danach haben wir', wortwahl: 'sehr schönen', stil: 'Ich fand es sehr lustig', grammatik: 'weil mein Kollege' }[b] }]
     })),
+    schritte: ['Schreibe alle Nomen gross (Klasse, Luzern, Tag, Abend).', 'Setze vor «weil» ein Komma und lies den Text laut durch.', 'Beginne die Sätze unterschiedlich und ersetze «sehr schön» durch ein genaueres Wort.'],
+    umformulierungen: [
+      { statt: 'Wir hatten einen sehr schönen tag', besser: 'Wir erlebten einen abwechslungsreichen Tag', grund: 'Genauer als «sehr schön».' },
+      { statt: 'dort hat es viele Flugzeuge und Autos gegeben', besser: 'dort sahen wir viele Flugzeuge und Autos', grund: 'Aktiv formuliert statt «es hat gegeben».' }
+    ],
+    wortalternativen: [{ wort: 'lustig', alternativen: ['witzig', 'amüsant', 'komisch'] }, { wort: 'schönen', alternativen: ['gelungenen', 'erlebnisreichen', 'abwechslungsreichen'] }],
     rechtschreibung: [
       { falsch: 'klasse', richtig: 'Klasse', regel: 'Nomen schreibt man gross.' },
       { falsch: 'luzern', richtig: 'Luzern', regel: 'Städtenamen schreibt man gross.' },
@@ -639,7 +830,7 @@ async function go() {
     } else {
       try { localStorage.setItem('tfd_key', st.key); } catch (e) {}
       const model = mo === 'kurz' ? st.modelKurz : st.modelAusf;
-      const r = await callMistral(st.key, model, buildMessages(S.niv, st.jahr, st.sorte, text, mo, bereiche), { json: true, maxTokens: mo === 'kurz' ? 900 : 2200 });
+      const r = await callMistral(st.key, model, buildMessages(S.niv, st.jahr, st.sorte, text, mo, bereiche), { json: true, maxTokens: mo === 'kurz' ? 900 : 3000 });
       let parsed;
       try { parsed = parseModelJson(r.content); } catch (e) { throw new Error('Die Antwort war kein gültiges JSON. Bitte nochmals versuchen.'); }
       st.fb = cleanFeedback(parsed, text, S.niv, mo, bereiche);
@@ -648,7 +839,7 @@ async function go() {
       st.cmp = hadRs && st.prev && st.prev.hadRs ? compareRuns(st.prev, text, st.fb.rechtschreibung) : null;
       st.prev = { text: text, falsch: st.fb.rechtschreibung.map(x => x.falsch), hadRs: hadRs };
     }
-    st.fbModus = mo; st.hadRs = hadRs;
+    st.fbModus = mo; st.hadRs = hadRs; st.fbNiv = S.niv; st.fbText = st.fbReal ? text : BEISPIEL.text;
     st.ctx = { niveau: S.niv, jahr: st.jahr, sorte: st.sorte, text: text, key: st.key, model: st.modelKurz };
   } catch (e) {
     st.err = e.message || String(e);
@@ -691,6 +882,12 @@ function click(a, b, v) {
     }
     case 'sc-example': st.text = BEISPIEL.text; st.sorte = BEISPIEL.sorte; st.prev = null; st.fromPhoto = false; st.photoOk = false; resetResult(); render(); break;
     case 'sc-clear': st.text = ''; st.prev = null; st.fromPhoto = false; st.photoOk = false; st.photo = ''; st.photoPdf = ''; resetResult(); render(); break;
+    case 'sc-mark': {
+      const m = st.marks && st.marks[Number(v)];
+      const box = document.getElementById('sc-anno-box');
+      if (m && box) { box.className = 'sc-anno-box sc-ab-' + m.kind; box.textContent = { r: 'Fehler: ', y: 'Tipp: ', g: 'Das gelingt: ' }[m.kind] + m.note; }
+      break;
+    }
     case 'sc-photo': { const f = document.getElementById('sc-file'); if (f) f.click(); break; }
     case 'sc-transcribe': transcribe(); break;
     case 'sc-go': go(); break;
