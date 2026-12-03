@@ -111,6 +111,23 @@ const TEXTSORTEN = [
     'Formalien: Anrede, Dank, Grussformel, Absender' ]}
 ];
 
+// Erwartete Zeitformen je Textsorte (für die Prüfung auf Zeitfehler)
+const ZEIT = {
+  bericht: 'Präteritum; für Früheres Plusquamperfekt; Perfekt nur in wörtlicher Rede',
+  beschreibung: 'Präsens',
+  zusammenfassung: 'Präsens',
+  erzaehlung: 'Präteritum (Erzählzeit); wörtliche Rede und Gedanken dürfen im Präsens stehen',
+  tagebuch: 'Erlebtes in der Vergangenheit (Perfekt oder Präteritum), Gedanken und Gefühle im Präsens',
+  kommentar: 'Präsens; Perfekt für Früheres',
+  rezension: 'Präsens',
+  eroerterung_linear: 'Präsens; Perfekt für Früheres; Präteritum nur für historische Beispiele',
+  eroerterung_dialektisch: 'Präsens; Perfekt für Früheres; Präteritum nur für historische Beispiele',
+  mail_formell: 'Präsens; Perfekt für bereits Geschehenes; Präsens oder Futur für Künftiges',
+  mail_informell: 'Präsens und Perfekt; Präteritum nur selten',
+  bewerbung: 'Präsens; Perfekt für bereits Geschehenes',
+  reklamation: 'Präsens; Perfekt für bereits Geschehenes (z. B. «Ich habe bestellt»)'
+};
+
 const PREISE = [
   { match: 'small', input: 0.15, output: 0.6 },
   { match: 'large', input: 0.5,  output: 1.5 }
@@ -172,13 +189,13 @@ function buildMessages(niveau, jahr, sorteId, text, modus, bereiche) {
     fields.push('  "schritte": [ "kurzer, konkreter Auftrag im Imperativ" ]');
     counts.push('Unter «schritte» genau ' + ab.schritte + ' Einträge: die wichtigsten Überarbeitungsschritte, der wichtigste zuerst, konkret und in einfachen Worten.');
     const kt = [];
-    if (has('grammatik')) kt.push('Gr (Grammatik, z. B. falscher Fall oder falsche Verbform)', 'Z (Zeichensetzung: fehlende oder überflüssige Kommas und andere Zeichen)', 'T (Zeitform wechselt ohne Grund)');
-    if (has('wortwahl')) kt.push('W (Wortwahl: unpassendes, blasses oder wiederholtes Wort)');
-    if (has('satzbau')) kt.push('Sb (Satzbau: z. B. gleiche Satzanfänge, holpriger oder abgebrochener Satz)');
-    if (has('stil')) kt.push('St (Stil: unpassender Ton für die Textsorte)');
+    if (has('grammatik')) kt.push(
+      'Gr (Grammatik: falscher Fall, falsche Verbform, falsche Endung, falsche Präposition, Satzbaufehler wie «weil» mit Hauptsatzstellung)',
+      'Z (Zeichensetzung: Prüfe jeden Satz auf fehlende Kommas vor dass/weil/wenn/ob/wie/obwohl, bei Relativsätzen, Aufzählungen, Infinitivgruppen und Einschüben sowie auf überflüssige Kommas; bei einem fehlenden Komma ist «stelle» das Wort vor der Lücke samt Nachbarwort)',
+      'T (Zeitform: Prüfe JEDE Verbform. Verbformen, die nicht zu den «Erwarteten Zeitformen» passen, und unbegründete Wechsel der Zeitform nennst du hier, auch einzelne Wörter wie «gab» oder «kostete»)');
     if (kt.length) {
-      fields.push('  "korrekturen": [ { "typ": "Gr | Z | T | W | Sb | St", "stelle": "wörtlich aus dem Text, höchstens 6 Wörter", "korrektur": "so wäre es richtig bzw. besser", "hinweis": "kurze Begründung, höchstens 10 Wörter", "sicher": true } ]');
-      counts.push('Unter «korrekturen» nenne ALLE Fehler dieser Arten (höchstens ' + L.maxKorr + ', in der Reihenfolge des Textes): ' + kt.join('; ') + '. Bei fehlenden Kommas ist «stelle» das Wort vor der Lücke samt Nachbarwort und «korrektur» dieselbe Wortgruppe mit richtigem Zeichen. Wenn du dir bei einer Korrektur nicht sicher bist, setze «sicher» auf false und nenne trotzdem, was richtig wäre.');
+      fields.push('  "korrekturen": [ { "typ": "Gr | Z | T | W | Sb | St", "stelle": "nur die fehlerhafte Stelle, wörtlich aus dem Text, in der Regel 1–3 Wörter, höchstens 5", "korrektur": "so wäre es richtig bzw. besser", "hinweis": "kurze Begründung, höchstens 10 Wörter", "sicher": true } ]');
+      counts.push('Unter «korrekturen» nenne ALLE Fehler dieser Arten (höchstens ' + L.maxKorr + ', in der Reihenfolge des Textes). Gehe den Text dazu Satz für Satz durch. Markiere nie ganze Sätze oder Nebensätze, sondern nur die fehlerhafte Stelle. Arten: ' + kt.join('; ') + '. «korrektur» ist dieselbe Stelle richtig geschrieben. Wenn du dir bei einer Korrektur nicht sicher bist, setze «sicher» auf false und nenne trotzdem, was richtig wäre.');
     }
     if (ab.umform && stilB.length) {
       fields.push('  "umformulierungen": [ { "statt": "wörtliches Zitat aus dem Text, höchstens 12 Wörter", "besser": "eine bessere Formulierung", "grund": "ein kurzer Satz" } ]');
@@ -222,6 +239,7 @@ function buildMessages(niveau, jahr, sorteId, text, modus, bereiche) {
     'Schuljahr der Oberstufe: ' + jahr + '. ' + JAHR_HINWEIS[jahr],
     'Richtwert Länge: ' + n.laenge,
     'Textsorte: ' + s.name,
+    'Erwartete Zeitformen: ' + (ZEIT[s.id] || 'durchgehend dieselbe Zeitform'),
     'Merkmale der Textsorte:',
     merkmale,
     '',
@@ -539,8 +557,8 @@ function injectCss() {
     '.sc .sc-anno{white-space:pre-wrap;line-height:1.9;font-size:1.02rem}',
     '.sc mark.sc-m{cursor:pointer;border-radius:.3rem;padding:.05rem .15rem;color:inherit;border-bottom:2px solid}',
     '.sc mark.sc-m sup{font-size:.62em;font-weight:800;margin-left:1px}',
-    '.sc .sc-m-r{background:#fee2e2;border-color:#b3261e}.sc .sc-m-gr{background:#ffedd5;border-color:#c2410c}.sc .sc-m-z{background:#fef9c3;border-color:#a16207}.sc .sc-m-t{background:#ccfbf1;border-color:#0f766e}',
-    '.sc .sc-m-w{background:#dbeafe;border-color:#1d4ed8}.sc .sc-m-sb{background:#ede9fe;border-color:#6d28d9}.sc .sc-m-st{background:#fce7f3;border-color:#be185d}.sc .sc-m-i{background:#e5e7eb;border-color:#4b5563}',
+    '.sc .sc-m-r{background:#fecaca;border-color:#dc2626}.sc .sc-m-gr{background:#fed7aa;border-color:#ea580c}.sc .sc-m-z{background:#fef08a;border-color:#ca8a04}.sc .sc-m-t{background:#bbf7d0;border-color:#16a34a}',
+    '.sc .sc-m-w{background:#bae6fd;border-color:#0284c7}.sc .sc-m-sb{background:#c7d2fe;border-color:#4f46e5}.sc .sc-m-st{background:#f5d0fe;border-color:#c026d3}.sc .sc-m-i{background:#e5e7eb;border-color:#6b7280}',
     '.sc mark.sc-uns{border-bottom-style:dashed}',
     '.sc .sc-legend{display:flex;gap:.4rem;flex-wrap:wrap;margin:.5rem 0}',
     '.sc .sc-lg{font:inherit;font-size:.82rem;border-width:2px;border-style:solid;border-radius:999px;padding:.2rem .6rem;cursor:pointer;color:var(--text)}.sc .sc-lg[aria-pressed=false]{background:var(--surface);opacity:.5;text-decoration:line-through}',
