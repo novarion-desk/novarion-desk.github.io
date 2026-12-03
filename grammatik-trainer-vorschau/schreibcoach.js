@@ -130,6 +130,7 @@ const ZEIT = {
 
 const PREISE = [
   { match: 'small', input: 0.15, output: 0.6 },
+  { match: 'medium', input: 0.4, output: 2.0 },
   { match: 'large', input: 0.5,  output: 1.5 }
 ];
 
@@ -208,13 +209,13 @@ function buildMessages(niveau, jahr, sorteId, text, modus, bereiche, part) {
       'Z (Zeichensetzung: Prüfe jeden Satz auf fehlende Kommas vor dass/weil/wenn/ob/wie/obwohl, bei Relativsätzen, Aufzählungen, Infinitivgruppen und Einschüben sowie auf überflüssige Kommas; bei einem fehlenden Komma ist «stelle» das Wort vor der Lücke samt Nachbarwort)',
       'T (Zeitform: Prüfe JEDE Verbform. Verbformen, die nicht zu den «Erwarteten Zeitformen» passen, und unbegründete Wechsel der Zeitform nennst du hier, auch einzelne Wörter wie «gab» oder «kostete»)');
     if (kt.length) {
-      fields.push('  "korrekturen": [ { "typ": "' + (isGr ? 'Gr | Z | T' : 'Gr | Z | T | W | Sb | St') + '", "stelle": "nur die fehlerhafte Stelle, wörtlich aus dem Text, in der Regel 1–3 Wörter, höchstens 5", "korrektur": "so wäre es richtig bzw. besser", "hinweis": "kurze Begründung, höchstens 10 Wörter", "sicher": true } ]');
-      counts.push('Unter «korrekturen» nenne ALLE Fehler dieser Arten (höchstens ' + L.maxKorr + ', in der Reihenfolge des Textes). Gehe den Text dazu Satz für Satz durch. Markiere nie ganze Sätze oder Nebensätze, sondern nur die fehlerhafte Stelle. Arten: ' + kt.join('; ') + '. «korrektur» ist dieselbe Stelle richtig geschrieben. Wenn du dir bei einer Korrektur nicht sicher bist, setze «sicher» auf false und nenne trotzdem, was richtig wäre.');
+      fields.push('  "korrekturen": [ { "typ": "' + (isGr ? 'Gr | Z | T' : 'Gr | Z | T | W | Sb | St') + '", "stelle": "nur die fehlerhafte Stelle, wörtlich aus dem Text, in der Regel 1–3 Wörter, höchstens 5", "kontext": "die Stelle mit je einem Wort davor und danach, wörtlich aus dem Text", "korrektur": "so wäre es richtig bzw. besser", "hinweis": "kurze Begründung, höchstens 10 Wörter", "sicher": true } ]');
+      counts.push('Unter «korrekturen» nenne ALLE Fehler dieser Arten (höchstens ' + L.maxKorr + ', in der Reihenfolge des Textes). Gehe den Text dazu Satz für Satz durch. Markiere nie ganze Sätze oder Nebensätze, sondern nur die fehlerhafte Stelle. Arten: ' + kt.join('; ') + '. «korrektur» ist dieselbe Stelle richtig geschrieben. Gib immer «kontext» an, damit die richtige Stelle markiert wird. Wenn du dir bei einer Korrektur nicht sicher bist, setze «sicher» auf false und nenne trotzdem, was richtig wäre.');
     }
   }
   if (useRsF) {
-    fields.push('  "rechtschreibung": [ { "falsch": "Wort oder kurze Wortgruppe wie im Text", "richtig": "korrekte Schreibung", "regel": "kurze Erklärung, höchstens 12 Wörter", "sicher": true } ]');
-    counts.push('Unter «rechtschreibung» nenne ALLE falsch geschriebenen Wörter (höchstens ' + L.maxFehler + ', in der Reihenfolge des Textes), jedes Wort nur einmal. Wenn du dir bei einem Wort nicht sicher bist, setze «sicher» auf false und nenne trotzdem die Schreibung, die richtig wäre.');
+    fields.push('  "rechtschreibung": [ { "falsch": "Wort oder kurze Wortgruppe wie im Text", "kontext": "dasselbe Wort mit je einem Wort davor und danach, wörtlich wie im Text", "richtig": "korrekte Schreibung", "art": "schreibung | gross_klein | dass | verbform | fall | zeit", "regel": "kurze Erklärung, höchstens 12 Wörter", "sicher": true } ]');
+    counts.push('Unter «rechtschreibung» nenne ALLE Fehler (höchstens ' + L.maxFehler + ', in der Reihenfolge des Textes). Jeder Eintrag gehört zu EINER Stelle im Text: Gib immer «kontext» an. Kommt derselbe Fehler an mehreren Stellen vor, nenne jede Stelle mit eigenem Kontext. «art»: schreibung = Buchstabenfehler (das Wort gibt es so nicht), gross_klein = Gross-/Kleinschreibung oder Getrennt-/Zusammenschreibung, dass = das/dass verwechselt, verbform = falsche Verbform, fall = falscher Fall oder falsche Endung, zeit = falsche Zeitform. Wenn du dir bei einem Eintrag nicht sicher bist, setze «sicher» auf false und nenne trotzdem die Schreibung, die richtig wäre.');
   }
 
   const system = [
@@ -229,14 +230,15 @@ function buildMessages(niveau, jahr, sorteId, text, modus, bereiche, part) {
     '- Gib KEINE Note und schreibe den Text NICHT um. Die Schülerin bzw. der Schüler soll selbst überarbeiten. Ein kurzes Beispiel in einem Tipp oder unter «umformulierungen» ist erlaubt.',
     '- Zitiere Textstellen wörtlich und kurz (höchstens 8 Wörter).',
     '- Rechtschreibung und Korrekturen: Schreibe das falsche Wort bzw. die Stelle EXAKT so, wie es im Text steht. Schweizer Schreibweisen und Helvetismen (z. B. «Grüsse», «Strasse», «Velo», «parkieren», «Sackgeld», «Znüni», «Trottoir», «Billett», «Glace») sind richtig und KEIN Fehler. Erfinde keine Fehler. Wenn es keine gibt, gib eine leere Liste zurück.',
+    '- Prüfe vor jedem Eintrag, ob die Stelle im Satz wirklich falsch ist. Korrektes nennst du nie, z. B. «man hockt», «man macht», «das Velo», «Schülerinnen und Schüler», «die Lernenden». Bei «das» oder «dass» gilt die Ersatzprobe: Passt «dieses» oder «welches», dann heisst es «das», sonst «dass».',
     '- Mundart oder Umgangssprache, wo Hochdeutsch erwartet wird, gehört in «Stil und Ton» (falls genannt) und nicht zur Rechtschreibung.',
     '- Beurteile nach dem angegebenen Niveau und Schuljahr, nicht nach höheren Massstäben.',
     ].concat(isRs ? [
     '- AUFGABE: Prüfe den Text Wort für Wort, vom ersten bis zum letzten Wort, und übersieh keinen Fehler. Rechtschreibfehler sind: falsche, fehlende oder doppelte Buchstaben (z. B. «nämmlich», «weis», «aleine», «Freundt»), Dehnung und Verdoppelung, verschluckte Endungen und Kurzformen (z. B. «rausgehn», «einverstandn», «blib»), Gross- und Kleinschreibung (Nomen gross, auch Nominalisierungen wie «das Abmachen»), Getrennt- und Zusammenschreibung.',
     '- «falsch» ist immer ein einzelnes Wort (bei Getrennt-/Zusammenschreibung eine kurze Wortgruppe), nie ein Satzteil.',
-    '- NICHT hierher gehören fehlende Kommas, das/dass, falsche Fälle, falsche Verbformen und Zeitformen sowie Wortwahl. Das wird separat geprüft.'
+    '- Zusätzlich nennst du Wörter, die es so zwar gibt, die im Satz aber falsch sind: «das» statt «dass» (art dass), falsche Verbformen (art verbform), falsche Fälle oder Endungen (art fall) und falsche Zeitformen (art zeit). Fehlende Kommas und Wortwahl gehören nicht hierher, das wird separat geprüft.'
     ] : isGr ? [
-    '- AUFGABE: Gehe den Text Satz für Satz durch (jeder Satz einzeln) und nenne alle Fehler bei Grammatik, Zeichensetzung und Zeitform. Typische Fehler: «das» statt «dass», «wegen den» statt «wegen der/des», «mit das Tier» statt «mit dem Tier», falsche Verbformen (z. B. «er fahrt» statt «er fährt»), «weil» mit Hauptsatzstellung, fehlende Kommas vor Nebensätzen, falsche oder wechselnde Zeitform.',
+    '- AUFGABE: Gehe den Text Satz für Satz durch (jeder Satz einzeln) und nenne alle Fehler bei Grammatik, Zeichensetzung und Zeitform. Typische Fehler: «das» statt «dass», «wegen den» statt «wegen der/des», «mit das Tier» statt «mit dem Tier», falsche Verbformen (z. B. «er fahrt» statt «er fährt»), «weil» mit Hauptsatzstellung, fehlende Kommas vor Nebensätzen, falsche oder wechselnde Zeitform. Weitere Beispiele: «die Kinder, wo draussen spielen» (richtig: «die»), «mit vielen Freunde» (richtig: «Freunden»), «alle Schüler» im Dativ (richtig: «allen Schülern»), falsche Präposition («warten für» statt «warten auf») und ein Wechsel in die Vergangenheit in einem Text im Präsens.',
     '- «stelle» ist nur die fehlerhafte Stelle: in der Regel 1–3 Wörter, höchstens 4. Markiere nie einen ganzen Satz oder Nebensatz.',
     '- Nenne KEINE reinen Schreibfehler (fehlende oder falsche Buchstaben, Gross-/Kleinschreibung, z. B. «Freundt», «nämmlich»). Die werden separat geprüft.'
     ] : part === 'rest' ? [
@@ -368,11 +370,18 @@ function cleanFeedback(fb, text, niveau, modus, bereiche) {
   });
   out.bereiche.sort((a, b) => STIL_BEREICHE.indexOf(a.bereich) - STIL_BEREICHE.indexOf(b.bereich));
   const seen = new Set();
+  const moved = [];
   arr(has('rechtschreibung') ? fb && fb.rechtschreibung : []).forEach(r => {
     const f = str(r && r.falsch), ri = str(r && r.richtig);
-    if (!f || !ri || f === ri || !String(text).includes(f) || seen.has(f)) { out.verworfen++; return; }
-    seen.add(f);
-    out.rechtschreibung.push({ falsch: f, richtig: ri, regel: str(r.regel), sicher: istSicher(r) });
+    const c = ctxOf(text, f, r);
+    const art = str(r && r.art).toLowerCase();
+    const key = f + '|' + c;
+    if (!f || !String(text).includes(f) || istScheinfehler(f, ri, str(r && r.regel), text) || dassArtikel(c, f) || (!c && /^(das|dass)$/i.test(f)) || seen.has(key)) { out.verworfen++; return; }
+    seen.add(key);
+    const it = { falsch: f, richtig: ri, regel: str(r.regel), sicher: istSicher(r), ctx: c, art: art };
+    it.alle = (art === 'schreibung' || art === '') && !/^(das|dass)$/i.test(f) && f.toLowerCase() !== ri.toLowerCase();
+    if (!L.kurz && has('grammatik') && /^(verb|fall|zeit)/.test(art)) moved.push({ typ: art.indexOf('zeit') === 0 ? 'T' : 'Gr', stelle: f, korrektur: ri, hinweis: it.regel, sicher: it.sicher, kontext: c });
+    else out.rechtschreibung.push(it);
   });
   const pos = w => { const i = String(text).indexOf(w); return i < 0 ? 1e9 : i; };
   out.rechtschreibung.sort((a, b) => pos(a.falsch) - pos(b.falsch));
@@ -380,14 +389,19 @@ function cleanFeedback(fb, text, niveau, modus, bereiche) {
   out.rechtschreibung = out.rechtschreibung.slice(0, L.maxFehler);
   if (!L.kurz) {
     const seenK = new Set();
-    const rsSet = new Set(out.rechtschreibung.map(r => r.falsch));
-    arr(fb && fb.korrekturen).forEach(k => {
+    const rsKeys = new Set();
+    out.rechtschreibung.forEach(r => { rsKeys.add(r.falsch + '|' + r.ctx); if (!r.ctx) rsKeys.add(r.falsch); });
+    const movedStel = new Set(moved.map(m => m.stelle));
+    moved.concat(arr(fb && fb.korrekturen)).forEach(k => {
       const t0 = str(k && k.typ).toLowerCase();
       const typ = { gr: 'Gr', z: 'Z', t: 'T', w: 'W', sb: 'Sb', st: 'St' }[t0];
       const stl = str(k && k.stelle), kor = str(k && k.korrektur);
-      if (!typ || bereiche.indexOf(TYP_BEREICH[typ]) === -1 || !stl || !kor || stl === kor || !String(text).includes(stl) || seenK.has(stl) || rsSet.has(stl)) return;
-      seenK.add(stl);
-      out.korrekturen.push({ typ: typ, stelle: stl, korrektur: kor, hinweis: str(k.hinweis), sicher: istSicher(k) });
+      const kc = ctxOf(text, stl, k);
+      const istMoved = moved.indexOf(k) !== -1;
+      if (!typ || bereiche.indexOf(TYP_BEREICH[typ]) === -1 || !stl || !kor || istScheinfehler(stl, kor, str(k && k.hinweis), text) || !String(text).includes(stl) || seenK.has(stl + '|' + kc) || dassArtikel(kc, stl)) return;
+      if (!istMoved && (rsKeys.has(stl + '|' + kc) || (!kc && rsKeys.has(stl)) || movedStel.has(stl))) return;
+      seenK.add(stl + '|' + kc);
+      out.korrekturen.push({ typ: typ, stelle: stl, korrektur: kor, hinweis: str(k.hinweis), sicher: istSicher(k), ctx: kc });
     });
     out.korrekturen.sort((a, b) => pos(a.stelle) - pos(b.stelle));
     out.limitK = out.korrekturen.length > L.maxKorr;
@@ -410,9 +424,55 @@ function cleanFeedback(fb, text, niveau, modus, bereiche) {
   return out;
 }
 
+const CHUNK_W = 100;
+/* Text in Abschnitte von ca. 100 Wörtern teilen (an Satzgrenzen), damit die Wort-für-Wort-Prüfung genau bleibt. */
+function splitChunks(text, ziel) {
+  const t = String(text || '').trim();
+  if (countWords(t) <= Math.round(ziel * 1.4)) return [t];
+  const sents = t.match(/[^.!?]+[.!?]+["»“”')]*\s*|[^.!?]+$/g) || [t];
+  const out = []; let cur = '';
+  sents.forEach(x => { cur += x; if (countWords(cur) >= ziel) { out.push(cur.trim()); cur = ''; } });
+  if (cur.trim()) { if (out.length && countWords(cur) < ziel / 2) out[out.length - 1] += ' ' + cur.trim(); else out.push(cur.trim()); }
+  return out;
+}
+/* Kontext: nur die Stelle markieren, die das Modell gemeint hat (nicht jedes gleiche Wort im Text). */
+function ctxClean(c) { return String(c || '').trim().replace(/^[\s«»"„“”'…]+|[\s«»"„“”'…]+$/g, ''); }
+function ctxOf(text, f, k) {
+  const c = ctxClean(k && k.kontext);
+  return c && c.length >= String(f).length && String(text).includes(c) && stellenSuche(c, f, false).length ? c : '';
+}
+function ctxRanges(text, stelle, ctx) {
+  const out = [];
+  if (!ctx) return out;
+  const inC = stellenSuche(ctx, stelle, false)[0];
+  if (!inC) return out;
+  let i = String(text).indexOf(ctx);
+  while (i !== -1) { out.push([i + inC[0], i + inC[1]]); i = String(text).indexOf(ctx, i + ctx.length); }
+  return out;
+}
+/* «das» vor einem grossgeschriebenen Wort ohne Komma davor ist ein Artikel, kein «dass». */
+function dassArtikel(c, f) {
+  if (!/^das$/i.test(f) || !c) return false;
+  const m = stellenSuche(c, f, false)[0];
+  if (!m) return false;
+  const nxt = (c.slice(m[1]).match(/^\s+([\p{L}][\p{L}\-]*)/u) || [])[1];
+  if (!nxt) return false;
+  return !/,\s*$/.test(c.slice(0, m[0])) && /^\p{Lu}/u.test(nxt);
+}
+/* Einträge, die gar keine Korrektur sind. */
+function istScheinfehler(f, ri, note, text) {
+  if (!f || !ri || f === ri) return true;
+  if (/\b(kein fehler|korrekt|richtig geschrieben|stimmt)\b/i.test(note || '')) return true;
+  if (ri.length > f.length && ri.indexOf(f + ' ') === 0 && String(text).includes(ri)) return true;
+  return false;
+}
+
 // Vergleich mit dem vorherigen Durchgang (nur Rechtschreibung)
 function compareRuns(prev, newText, newRs) {
   if (!prev || prev.text === newText) return null;
+  const wl = x => String(x).toLowerCase().match(/\p{L}+/gu) || [];
+  const pw = new Set(wl(prev.text)); const nw = wl(newText);
+  if (!nw.length || nw.filter(x => pw.has(x)).length / nw.length < 0.6) return null;
   const behoben = prev.falsch.filter(f => !String(newText).includes(f)).length;
   const neu = newRs.filter(x => prev.falsch.indexOf(x.falsch) === -1).length;
   return { behoben: behoben, neu: neu, vorher: prev.falsch.length };
@@ -496,8 +556,9 @@ function annoMarks(text, fb, hadRs) {
   const frei = (a, b) => !marks.some(m => a < m.e && b > m.s);
   const add = (list, typ, note, sicher, it) => list.forEach(r => { if (frei(r[0], r[1])) marks.push({ s: r[0], e: r[1], typ: typ, note: note, sicher: sicher !== false, it: it }); });
   const erste = (stelle) => { const l = stellenSuche(text, stelle, true).filter(r => frei(r[0], r[1])); return l.length ? [l[0]] : []; };
-  if (hadRs) fb.rechtschreibung.forEach(x => add(stellenSuche(text, x.falsch, true), 'R', '«' + x.falsch + '» → «' + x.richtig + '»' + (x.regel ? '. ' + x.regel : ''), x.sicher, { kind: 'rs', falsch: x.falsch, richtig: x.richtig, regel: x.regel }));
-  fb.korrekturen.forEach(k => add(erste(k.stelle), k.typ, '«' + k.stelle + '» → «' + k.korrektur + '»' + (k.hinweis ? '. ' + k.hinweis : ''), k.sicher, { kind: 'tipp', tipp: (k.hinweis || TYP_INFO[k.typ].name) + ' (' + k.stelle + ' → ' + k.korrektur + ')', stelle: k.stelle, bereich: TYP_BEREICH[k.typ] }));
+  const bereich = (stelle, ctx) => { const r = ctxRanges(text, stelle, ctx); return r.length ? r : erste(stelle); };
+  if (hadRs) fb.rechtschreibung.forEach(x => add(x.alle ? stellenSuche(text, x.falsch, true) : bereich(x.falsch, x.ctx), 'R', '«' + x.falsch + '» → «' + x.richtig + '»' + (x.regel ? '. ' + x.regel : ''), x.sicher, { kind: 'rs', falsch: x.falsch, richtig: x.richtig, regel: x.regel }));
+  fb.korrekturen.forEach(k => add(bereich(k.stelle, k.ctx), k.typ, '«' + k.stelle + '» → «' + k.korrektur + '»' + (k.hinweis ? '. ' + k.hinweis : ''), k.sicher, { kind: 'tipp', tipp: (k.hinweis || TYP_INFO[k.typ].name) + ' (' + k.stelle + ' → ' + k.korrektur + ')', stelle: k.stelle, bereich: TYP_BEREICH[k.typ] }));
   fb.verbessern.forEach(v => (v.stellen || []).forEach(t => add(erste(t), BEREICH_TYP[v.bereich] || 'I', v.tipp, true, { kind: 'tipp', tipp: v.tipp, stelle: t, bereich: v.bereich || 'textsorte' })));
   fb.bereiche.forEach(b => b.hinweise.forEach(h => (h.stellen || []).forEach(t => add(erste(t), BEREICH_TYP[b.bereich] || 'I', h.tipp, true, { kind: 'tipp', tipp: h.tipp, stelle: t, bereich: b.bereich }))));
   marks.sort((a, b) => a.s - b.s);
@@ -546,7 +607,7 @@ const st = {
   jahr: 2, sorte: 'bericht', modus: null, fokus: [], text: '',
   fb: null, fbReal: false, meta: null, cmp: null, hadRs: false, fbModus: 'kurz',
   loading: false, err: '', expl: {}, explBusy: {}, explN: 0, items: [], ctx: null, prev: null,
-  key: '', modelKurz: 'mistral-small-2603', modelAusf: 'mistral-small-2603', testmode: true,
+  bench: null, benchModels: 'mistral-small-2603, mistral-medium-latest, mistral-large-latest', key: '', modelKurz: 'mistral-small-2603', modelAusf: 'mistral-small-2603', testmode: true,
   fbText: '', fbNiv: '', marks: [], hide: {}, photo: '', photoPdf: '', photoMethod: 'ocr', modelFoto: 'mistral-small-2603', photoBusy: false, fromPhoto: false, photoOrig: '', photoOk: false, photoDemo: false
 };
 try { st.key = localStorage.getItem('tfd_key') || ''; } catch (e) {}
@@ -861,14 +922,18 @@ function screen() {
 
   h += resultHtml();
 
-  h += '<details class="card"><summary style="cursor:pointer;font-weight:700">Test mit echter KI (nur Vorschau)</summary>' +
-    '<p class="muted">Stand des Schreibcoach-Codes: 20261203d (3 Teilanfragen, 2. Versuch ohne JSON-Modus)</p>' +
+  h += '<details class="card" id="sc-testd"' + (st.testOpen ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">Test mit echter KI (nur Vorschau)</summary>' +
+    '<p class="muted">Stand des Schreibcoach-Codes: 20261203e (Textabschnitte, Kontext-Markierung, Modell-Vergleich)</p>' +
     '<p class="muted">Ohne Key zeigt die Vorschau ein Beispiel-Feedback. Mit deinem Mistral-Key geht die Anfrage direkt von diesem Gerät an Mistral. Der Key bleibt nur in diesem Browser.</p>' +
     '<label class="sc-l" for="sc-key">Mistral-API-Key</label><input type="password" id="sc-key" autocomplete="off" value="' + E(st.key) + '" placeholder="Key einfügen">' +
     '<label class="sc-l" for="sc-mk">Modell für «Kurz» und «Erkläre mir das»</label><input type="text" id="sc-mk" value="' + E(st.modelKurz) + '">' +
     '<label class="sc-l" for="sc-ma">Modell für «Ausführlich»</label><input type="text" id="sc-ma" value="' + E(st.modelAusf) + '">' +
     '<label class="sc-l" for="sc-mf">Modell für Foto, Methode «Chat-Modell»</label><input type="text" id="sc-mf" value="' + E(st.modelFoto) + '">' +
-    '<div class="sc-row"><label class="muted"><input type="checkbox" id="sc-tm"' + (st.testmode ? ' checked' : '') + '> Tokens und Kosten anzeigen</label></div></details>';
+    '<div class="sc-row"><label class="muted"><input type="checkbox" id="sc-tm"' + (st.testmode ? ' checked' : '') + '> Tokens und Kosten anzeigen</label></div>' +
+    '<h4 style="margin:1.2rem 0 .3rem">Modell-Vergleich</h4>' +
+    '<p class="muted">Prüft einen festen Testtext (' + BENCH_N.total + ' eingebaute Fehler, ' + BENCH_N.traps + ' korrekte Fallen) mit jedem Modell und zählt: gefunden, richtig eingeordnet, falsch markiert. Dauert ca. 2–4 Minuten, Kosten insgesamt wenige Rappen bis ca. 15 Rp.</p>' +
+    '<label class="sc-l" for="sc-bm">Modelle (mit Komma getrennt)</label><input type="text" id="sc-bm" value="' + E(st.benchModels) + '">' +
+    '<div class="sc-row"><button type="button" class="btn primary" data-a="sc-bench"' + (st.bench && st.bench.running ? ' disabled' : '') + '>' + (st.bench && st.bench.running ? 'Läuft …' : 'Vergleich starten') + '</button> <button type="button" class="btn sm" data-a="sc-benchtext">Testtext ins Textfeld setzen</button></div>' + benchHtml() + '</details>';
   h += '</div>';
   return h;
 }
@@ -936,6 +1001,10 @@ async function callMistral(key, model, messages, opts) {
     const send = () => fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key }, body: JSON.stringify(body) });
     let res = await Promise.race([send(), timeout]);
     if (res.status === 429) { await sleep(1600); res = await Promise.race([send(), timeout]); }
+    if (res.status === 400 && body.reasoning_effort) {
+      let t400 = ''; try { t400 = await res.clone().text(); } catch (e) {}
+      if (/reasoning/i.test(t400)) { delete body.reasoning_effort; body.max_tokens = opts.maxTokens; res = await Promise.race([send(), timeout]); }
+    }
     if (!res.ok) {
       let d = ''; try { d = (await res.text()).slice(0, 300); } catch (e) {}
       if (res.status === 401) throw new Error('Der Key wurde abgelehnt (401). Bitte prüfen.');
@@ -1025,6 +1094,85 @@ async function transcribe() {
   st.photoBusy = false; render();
 }
 
+
+/* ===== Modell-Vergleich (nur Vorschau): fester Testtext mit bekannten Fehlern und Fallen ===== */
+const BENCH_MARKUP = [
+  'In der heutigen Zeit wird oft darüber diskutiert, ob Handys an Schulen verboten werden sollten. Viele [[Lerer|Lehrer|schreibung]] und auch manche Eltern sind der Meinung, [[das|dass|dass]] die Geräte im Unterricht nur ablenken. {{Schülerinnen und Schüler}} sehen {{das}} oft anders, weil sie {{das Handy}} für viele Dinge brauchen.',
+  '',
+  'Einerseits [[gab|gibt|zeit]] es gute Gründe für ein [[Handyverbod|Handyverbot|schreibung]]. Wenn niemand mehr auf den Bildschirm starrt, [[Kommen|kommen|gross_klein]] die Jugendlichen in den Pausen endlich wieder miteinander ins Gespräch. Wer in der Pause nur am Bildschirm {{hockt}}, bewegt sich zu wenig. Zudem [[konzentrirt|konzentriert|schreibung]] man sich im Unterricht besser, [[wen|wenn|schreibung]] keine Nachrichten aufleuchten. Ein weiterer Punkt ist die Privatsphäre, weil Mitschüler heimlich Fotos [[machte|machten|verbform]]. Es ist klar, {{dass}} sich nicht jeder daran hält. Das Handy ist auch ein Stück Kontakt zum besten [[Freunt|Freund|schreibung]].',
+  '',
+  'Andererseits darf man die Vorteile nicht übersehen. Im Unterricht können die Jugendlichen schnell ein Wort [[nachschlagn|nachschlagen|schreibung]] oder eine Zahl berechnen. Es gibt Jugendliche, [[wo|die|fall]] ihr Telefon für die Hausaufgaben brauchen. Viele {{Jugendliche}} nutzen ihr Gerät sinnvoll. Ausserdem wollen viele Eltern ihre Kinder auf dem Schulweg erreichen können, [[wass|was|schreibung]] ein Gefühl von Sicherheit gibt. Wegen [[dem Verbot|des Verbots|fall]] würden viele Familien [[stendig|ständig|schreibung]] streiten, [[obwol|obwohl|schreibung]] {{das Znüni}} in der Pause eigentlich wichtiger wäre.',
+  '',
+  'Meiner Meinung nach sollte man Handys nicht komplett [[verbieten|verbieten,|komma]] sondern klare Regeln einführen. Ich [[denke|denke,|komma]] dass dieser Weg fair ist. Wenn alle ihr Handy in der Pause benutzen [[dürfen|dürfen,|komma]] aber im Unterricht abgeben müssen, bleibt es gerecht. Man sollte nicht mit [[alle Schüler|allen Schülern|fall]] gleich streng umgehen. Die Lehrpersonen [[brauch|brauchen|verbform]] dafür klare Regeln. Wer sich nicht daran hält, [[gebt|gibt|verbform]] sein Gerät ab. Dabei [[mussten|müssen|zeit]] alle [[Verantwortug|Verantwortung|schreibung]] für ihr [[Telefohn|Telefon|schreibung]] übernehmen. Das [[ausschalten|Ausschalten|gross_klein]] im Unterricht ist dann selbstverständlich. So entsteht ein [[Kompromis|Kompromiss|schreibung]], mit dem alle leben können.'
+].join('\n');
+const BENCH_TYP = { schreibung: 'R', gross_klein: 'R', dass: 'R', verbform: 'Gr', fall: 'Gr', zeit: 'T', komma: 'Z' };
+function benchParse() {
+  let text = '', pos = 0; const gold = [], traps = [];
+  const re = /\[\[([^|\]]*)\|([^|\]]*)\|(\w+)\]\]|\{\{([^}]*)\}\}/g; let m;
+  while ((m = re.exec(BENCH_MARKUP))) {
+    text += BENCH_MARKUP.slice(pos, m.index); pos = m.index + m[0].length;
+    if (m[4] !== undefined) { traps.push({ s: text.length, e: text.length + m[4].length, w: m[4] }); text += m[4]; }
+    else { gold.push({ s: text.length, e: text.length + m[1].length, falsch: m[1], richtig: m[2], art: m[3] }); text += m[1]; }
+  }
+  text += BENCH_MARKUP.slice(pos);
+  return { text: text, gold: gold, traps: traps };
+}
+const overl = (a, b) => a.s < b.e && a.e > b.s;
+function benchScore(text, gold, traps, fb) {
+  const marks = annoMarks(text, fb, true).filter(m => ['R', 'Gr', 'Z', 'T'].indexOf(m.typ) !== -1);
+  const found = [], missed = []; let richtigTyp = 0;
+  gold.forEach(g => {
+    const hit = marks.filter(m => overl(m, g));
+    if (hit.length) { found.push(g); if (hit.some(m => m.typ === BENCH_TYP[g.art])) richtigTyp++; } else missed.push(g);
+  });
+  const falle = [], extra = [];
+  marks.forEach(m => {
+    if (gold.some(g => overl(m, g))) return;
+    const w = text.slice(m.s, m.e);
+    if (traps.some(t => overl(m, t))) falle.push(w); else extra.push(w + ' (' + m.typ + ')');
+  });
+  return { found: found.length, total: gold.length, richtigTyp: richtigTyp, missed: missed.map(g => g.falsch + ' → ' + g.richtig), falle: falle, extra: extra };
+}
+async function runBench() {
+  if (st.bench && st.bench.running) return;
+  if (!st.key) { st.bench = { running: false, rows: [], status: 'Bitte zuerst den Mistral-Key eintragen.' }; render(); return; }
+  const B = benchParse();
+  const modelle = String(st.benchModels || '').split(',').map(x => x.trim()).filter(Boolean);
+  const bereiche = BEREICHE.map(b => b.id);
+  st.bench = { running: true, rows: [], status: '' }; render();
+  for (let i = 0; i < modelle.length; i++) {
+    const model = modelle[i];
+    st.bench.status = 'Prüfe ' + model + ' (' + (i + 1) + '/' + modelle.length + ') …'; render();
+    const t0 = Date.now(); const usage = { prompt_tokens: 0, completion_tokens: 0 };
+    try {
+      const saveSorte = st.sorte; st.sorte = 'eroerterung_dialektisch';
+      let pl;
+      try { pl = await runPipeline(model, B.text, 'ausfuehrlich', bereiche, usage); } finally { st.sorte = saveSorte; }
+      const fb = cleanFeedback(pl.parsed, B.text, S.niv, 'ausfuehrlich', bereiche);
+      const sc = benchScore(B.text, B.gold, B.traps, fb);
+      const c = estimateCost(model, usage);
+      st.bench.rows.push({ model: model, s: Math.round((Date.now() - t0) / 1000), usd: c ? c.usd : null, sc: sc, teil: pl.teilFehler });
+    } catch (e) {
+      st.bench.rows.push({ model: model, s: Math.round((Date.now() - t0) / 1000), err: e.message || String(e) });
+    }
+    render();
+  }
+  st.bench.running = false; st.bench.status = 'Fertig.'; render();
+}
+function benchHtml() {
+  const b = st.bench; if (!b) return '';
+  let h = '<p class="muted">' + E(b.status || '') + '</p>';
+  if (b.rows.length) {
+    h += '<table><tr><th>Modell</th><th>Zeit</th><th>Kosten</th><th>Gefunden</th><th>Fehlerart richtig</th><th>Falsch markiert</th></tr>' + b.rows.map(r => r.err
+      ? '<tr><td>' + E(r.model) + '</td><td colspan="5" class="sc-falsch">' + E(r.err) + '</td></tr>'
+      : '<tr><td>' + E(r.model) + '</td><td>' + r.s + ' s</td><td>' + (r.usd == null ? '–' : (r.usd * 100).toFixed(1) + ' Rp.') + '</td><td><b>' + r.sc.found + ' / ' + r.sc.total + '</b></td><td>' + r.sc.richtigTyp + ' / ' + r.sc.found + '</td><td>' + r.sc.falle.length + ' in Fallen, ' + r.sc.extra.length + ' zusätzlich</td></tr>').join('') + '</table>';
+    b.rows.forEach(r => { if (r.err) return;
+      h += '<details><summary>' + E(r.model) + ': Details</summary><p><b>Übersehen:</b> ' + E(r.sc.missed.join('; ') || '–') + '</p><p><b>Falsch markiert (korrekte Stellen):</b> ' + E(r.sc.falle.join('; ') || '–') + '</p><p><b>Zusätzliche Markierungen (bitte prüfen, evtl. echte Fehler):</b> ' + E(r.sc.extra.join('; ') || '–') + '</p>' + (r.teil && r.teil.length ? '<p class="sc-falsch">Teil fehlgeschlagen: ' + E(r.teil.join(', ')) + '</p>' : '') + '</details>'; });
+  }
+  return h;
+}
+
+const BENCH_N = (() => { const b = benchParse(); return { total: b.gold.length, traps: b.traps.length }; })();
 function resetResult() { st.sel = null; st.rawDebug = ''; st.fb = null; st.cmp = null; st.expl = {}; st.explBusy = {}; st.explN = 0; st.err = ''; }
 
 /* Eine Teilanfrage: zuerst im JSON-Modus, bei unlesbarer Antwort einmal ohne JSON-Modus. */
@@ -1042,6 +1190,30 @@ async function askPart(model, t, text, mo, bereiche, usage) {
   const raw = String(b.r.content || a.r.content || '');
   st.rawDebug = 'Teil: ' + (t.name || t.p) + ' · Ende 1. Versuch: ' + (a.r.finish || '?') + ' (' + String(a.r.content || '').length + ' Zeichen) · Ende 2. Versuch: ' + (b.r.finish || '?') + ' (' + String(b.r.content || '').length + ' Zeichen)\n\nANFANG 1. Versuch:\n' + String(a.r.content || '').slice(0, 500) + '\n\nENDE 1. Versuch:\n' + String(a.r.content || '').slice(-400) + '\n\nANFANG 2. Versuch:\n' + raw.slice(0, 500) + '\n\nENDE 2. Versuch:\n' + raw.slice(-400);
   throw new Error('Die Antwort war kein gültiges JSON (Teil «' + (t.name || t.p) + '», Ende: ' + (b.r.finish || '?') + ', auch nach 2. Versuch). Die Rohantwort steht unten.');
+}
+
+/* Ganze Prüfung mit einem Modell: Kurz = 1 Anfrage, Ausführlich = «rest» + Abschnitte für Rechtschreibung und Grammatik, alle parallel. */
+async function runPipeline(model, text, mo, bereiche, usage) {
+  if (mo === 'kurz') return { parsed: await askPart(model, { p: undefined, tok: 1200, name: 'Kurz', temp: 0.2 }, text, mo, bereiche, usage), teilFehler: [], rsAlleFehl: false };
+  const jobs = [{ g: 'rest', p: 'rest', tok: 5000, name: 'Inhalt, Satzbau, Wortwahl und Stil', temp: 0.2, text: text }];
+  const addJobs = (g, name, tok) => { const c = splitChunks(text, CHUNK_W); c.forEach((x, i) => jobs.push({ g: g, p: g, tok: tok, name: name + (c.length > 1 ? ' (' + (i + 1) + '/' + c.length + ')' : ''), text: x })); };
+  const hasRs = bereiche.indexOf('rechtschreibung') !== -1, hasGr = bereiche.indexOf('grammatik') !== -1;
+  if (hasRs) addJobs('rs', 'Rechtschreibung', 2500);
+  if (hasGr) addJobs('gr', 'Grammatik, Zeichensetzung und Zeitform', 3000);
+  const res = await Promise.all(jobs.map((j, i) => sleep(i * 300).then(() => askPart(model, j, j.text, mo, bereiche, usage))
+    .then(o => ({ j: j, o: o })).catch(e => ({ j: j, err: e }))));
+  const parsed = {}; const teilFehler = []; const okRs = [], okGr = [], gesRs = [];
+  const rs = [], gr = [];
+  res.forEach(x => {
+    if (x.j.g === 'rs') gesRs.push(1);
+    if (x.err) { if (x.j.g === 'rest') throw x.err; const nm = x.j.g === 'rs' ? 'Rechtschreibung' : 'Grammatik, Zeichensetzung und Zeitform'; if (teilFehler.indexOf(nm) === -1) teilFehler.push(nm); return; }
+    if (x.j.g === 'rest') Object.assign(parsed, x.o);
+    else if (x.j.g === 'rs') { okRs.push(1); arr(x.o.rechtschreibung).forEach(r => rs.push(r)); }
+    else if (x.j.g === 'gr') { okGr.push(1); arr(x.o.korrekturen).forEach(k => gr.push(k)); }
+  });
+  if (hasRs && okRs.length) parsed.rechtschreibung = rs;
+  if (hasGr && okGr.length) parsed.korrekturen = gr;
+  return { parsed: parsed, teilFehler: teilFehler, rsAlleFehl: hasRs && !okRs.length };
 }
 
 async function go() {
@@ -1064,29 +1236,12 @@ async function go() {
     } else {
       try { localStorage.setItem('tfd_key', st.key); } catch (e) {}
       const model = mo === 'kurz' ? st.modelKurz : st.modelAusf;
-      let parsed, teilFehler = [];
       const usage = { prompt_tokens: 0, completion_tokens: 0 };
-      if (mo === 'kurz') {
-        parsed = await askPart(model, { p: undefined, tok: 1200, name: 'Kurz', temp: 0.2 }, text, mo, bereiche, usage);
-      } else {
-        // Ausführlich: drei Anfragen gleichzeitig (Übriges, Rechtschreibung, Grammatik/Zeichen/Zeit)
-        const teile = [{ p: 'rest', tok: 5000, name: 'Inhalt, Satzbau, Wortwahl und Stil', temp: 0.2 }];
-        if (hadRs) teile.push({ p: 'rs', tok: 3000, name: 'Rechtschreibung' });
-        if (bereiche.indexOf('grammatik') !== -1) teile.push({ p: 'gr', tok: 4000, name: 'Grammatik, Zeichensetzung und Zeitform' });
-        const res = await Promise.all(teile.map((t, i) => sleep(i * 350).then(() => askPart(model, t, text, mo, bereiche, usage))
-          .then(o => ({ t: t, o: o })).catch(e => ({ t: t, err: e }))));
-        const js = {};
-        res.forEach(x => {
-          if (x.err) { if (x.t.p === 'rest') throw x.err; teilFehler.push(x.t.name); return; }
-          js[x.t.p] = x.o;
-        });
-        parsed = js.rest || {};
-        if (js.rs) parsed.rechtschreibung = js.rs.rechtschreibung;
-        if (js.gr) parsed.korrekturen = js.gr.korrekturen;
-      }
+      const pl = await runPipeline(model, text, mo, bereiche, usage);
+      const parsed = pl.parsed, teilFehler = pl.teilFehler;
+      if (pl.rsAlleFehl) hadRs = false;
       st.fb = cleanFeedback(parsed, text, S.niv, mo, bereiche);
       st.fb.teilFehler = teilFehler;
-      if (teilFehler.indexOf('Rechtschreibung') !== -1) hadRs = false;
       st.fbReal = true;
       st.meta = { model: model, ms: Date.now() - t0, cost: estimateCost(model, usage) };
       st.cmp = hadRs && st.prev && st.prev.hadRs ? compareRuns(st.prev, text, st.fb.rechtschreibung) : null;
@@ -1149,10 +1304,13 @@ function click(a, b, v) {
     case 'sc-photo': { const f = document.getElementById('sc-file'); if (f) f.click(); break; }
     case 'sc-transcribe': transcribe(); break;
     case 'sc-go': go(); break;
+    case 'sc-bench': runBench(); break;
+    case 'sc-benchtext': { const B = benchParse(); st.text = B.text; st.sorte = 'eroerterung_dialektisch'; st.prev = null; st.fromPhoto = false; st.photoOk = false; resetResult(); render(); break; }
     case 'sc-explain': explain(Number(v)); break;
   }
 }
 
+document.addEventListener('toggle', e => { if (e.target && e.target.id === 'sc-testd') st.testOpen = e.target.open; }, true);
 document.addEventListener('input', e => {
   const t = e.target;
   if (!t || !t.id) return;
@@ -1160,6 +1318,7 @@ document.addEventListener('input', e => {
   else if (t.id === 'sc-key') st.key = t.value.trim();
   else if (t.id === 'sc-mk') st.modelKurz = t.value.trim() || 'mistral-small-2603';
   else if (t.id === 'sc-ma') st.modelAusf = t.value.trim() || 'mistral-small-2603';
+  else if (t.id === 'sc-bm') st.benchModels = t.value;
   else if (t.id === 'sc-mf') st.modelFoto = t.value.trim() || 'mistral-small-2603';
 });
 document.addEventListener('change', e => {
