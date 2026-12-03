@@ -1353,7 +1353,7 @@ document.addEventListener('click',e=>{
    case 'teach':if(!teacherAccess())break;setCh(b.dataset.t,v);S.screen='teach';S.t.cur=0;render();break;
    case 'config':setCh(b.dataset.t,v);S.sheet=false;S.screen='config';render();break;
    case 'sheet':if(!teacherAccess())break;S.sheetFrom='';setCh(b.dataset.t,v);S.sheet=true;S.sheetOut=null;S.sheetErr='';S.screen='config';render();break;
-   case 'jump':{const el=document.getElementById('sec-'+v);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});break;}
+   case 'jump':{if(v==='schreiben'){S.screen='schreib';render();window.scrollTo(0,0);break;}const el=document.getElementById('sec-'+v);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});break;}
    case 'errstart':errStart();break;
    case 'report':reportTask();break;
    case 'cstart':{const tk=checkBuild();if(!tk.length){const el=document.getElementById('tinfo');if(el)el.innerHTML='<div class="avail none">Wähle mindestens ein Kapitel.</div>';return;}startRound(tk,'Einstiegscheck');break;}

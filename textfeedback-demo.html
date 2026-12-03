@@ -28,6 +28,10 @@
   .btn.sec { background:#fff; color:var(--ink); border:1.5px solid var(--line); font-weight:500; }
   .btn.small { min-height:36px; padding:4px 12px; font-size:.85rem; }
   .btn:disabled { opacity:.5; cursor:not-allowed; }
+  .photo { border:1.5px dashed var(--line); border-radius:10px; padding:10px; margin-bottom:10px; background:#fafbfc; }
+  .photo img { max-width:100%; max-height:240px; border-radius:8px; display:block; margin:8px 0; }
+  .photo .hint { background:#fff7e6; border:1px solid #f0d9a8; border-radius:8px; padding:8px 10px; font-size:.9rem; margin-top:8px; }
+  .hidden2 { display:none; }
   .criteria { margin: 8px 0 0; padding-left: 18px; font-size:.9rem; color: var(--muted); }
   .hl { background:#eef3ff; border-color:#c9d7fb; }
   ul.clean { margin:0; padding-left: 18px; }
@@ -66,6 +70,8 @@
     <input type="password" id="apikey" autocomplete="off" placeholder="Key einfügen">
     <label class="lbl" for="modelKurz">Modell für «Kurz» und «Erkläre mir das»</label>
     <input type="text" id="modelKurz" list="models" value="mistral-small-2603">
+    <label class="lbl" for="modelFoto">Modell für Foto, Methode «Chat-Modell»</label>
+    <input type="text" id="modelFoto" list="models" value="mistral-small-2603">
     <label class="lbl" for="modelAusf">Modell für «Ausführlich»</label>
     <input type="text" id="modelAusf" list="models" value="mistral-small-2603">
     <datalist id="models"><option value="mistral-small-2603"></option><option value="mistral-large-2512"></option></datalist>
@@ -97,6 +103,24 @@
 
   <div class="card">
     <h2>2. Text</h2>
+    <div class="photo">
+      <div class="row">
+        <button class="btn sec" id="photoBtn" type="button">📷 Handschrift fotografieren / Bild wählen</button>
+        <input type="file" id="photoFile" accept="image/*" class="hidden2">
+      </div>
+      <div id="photoBox" class="hidden2">
+        <img id="photoImg" alt="Foto des handgeschriebenen Textes">
+        <label class="lbl" for="photoMethod">Abschrift erstellen mit</label>
+        <select id="photoMethod">
+          <option value="ocr">Mistral OCR (mistral-ocr-latest)</option>
+          <option value="chat">Chat-Modell mit Bild</option>
+        </select>
+        <div class="row"><span class="muted" id="photoInfo"></span><button class="btn" id="photoGo" type="button">Abschrift erstellen</button></div>
+        <div class="hint" id="photoHint" style="display:none"><b>Abschrift prüfen:</b> Vergleiche mit dem Foto. Korrigiere nur Stellen, die die KI falsch <i>gelesen</i> hat. Deine eigenen Rechtschreibfehler lässt du stehen, sonst kann ich sie nicht finden. <span class="muted">[?] = nicht lesbar.</span>
+          <div style="margin-top:6px"><label><input type="checkbox" id="photoOk"> Die Abschrift stimmt mit meinem Text überein.</label></div>
+        </div>
+      </div>
+    </div>
     <textarea id="text" placeholder="Text hier eintippen oder einfügen …"></textarea>
     <div class="row">
       <span class="muted" id="count">0 Wörter</span>
@@ -679,6 +703,7 @@ function render(fb, meta, raw, cmp, hadRs) {
     r.appendChild(rc);
   }
 
+  if (fromPhoto) r.appendChild(el('div', 'card ai', 'Dieser Text stammt aus einem Foto. Lesefehler bei der Abschrift sind möglich.'));
   const ai = el('div', 'card ai', KI_HINWEIS);
   r.appendChild(ai);
 
@@ -686,6 +711,7 @@ function render(fb, meta, raw, cmp, hadRs) {
     const m = el('div', 'meta');
     let line = 'Test: ' + (ctx.modus === 'kurz' ? 'Kurz' : 'Ausführlich') + ' · Modell ' + meta.model + ' · ' + (meta.ms / 1000).toFixed(1) + ' s';
     if (meta.cost) line += ' · Tokens: ' + meta.cost.inT + ' ein / ' + meta.cost.outT + ' aus · ca. $' + meta.cost.usd.toFixed(5);
+    if (fromPhoto) line += ' · Foto: ' + changedWords(photoOrig, $('text').value) + ' Wörter an der Abschrift geändert';
     if (fb.verworfen) line += ' · ' + fb.verworfen + ' unsichere Rechtschreib-Einträge ausgeblendet';
     m.textContent = line;
     r.appendChild(m);
@@ -708,6 +734,7 @@ async function run() {
   if (!key) return setStatus('Bitte zuerst den Mistral-Key eintragen.', true);
   if (w < MIN_WOERTER) return setStatus('Der Text ist zu kurz (mindestens ' + MIN_WOERTER + ' Wörter).', true);
   if (w > MAX_WOERTER) return setStatus('Der Text ist zu lang (höchstens ' + MAX_WOERTER + ' Wörter).', true);
+  if (fromPhoto && !$('photoOk').checked) return setStatus('Bitte die Abschrift prüfen und bestätigen (Häkchen bei «Die Abschrift stimmt …»).', true);
 
   if ($('remember').checked) store('tfd_key', key); else store('tfd_key', null);
   $('go').disabled = true;
@@ -738,6 +765,98 @@ async function run() {
   }
 }
 
+// ===== Handschrift-Foto =====
+let photoData = '';      // verkleinertes JPEG als Data-URL
+let photoOrig = '';      // Abschrift der KI (unverändert)
+let fromPhoto = false;
+
+function loadPhoto(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const MAX = 1600;
+      const f = Math.min(1, MAX / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * f); c.height = Math.round(img.naturalHeight * f);
+      const g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Das Bild konnte nicht gelesen werden.')); };
+    img.src = url;
+  });
+}
+
+const FOTO_SYSTEM = 'Du schreibst handgeschriebene Schülertexte buchstabengetreu ab (Transkription). WICHTIG: Korrigiere NICHTS. Keine Rechtschreibung, keine Grammatik, keine Zeichensetzung, keine Gross-/Kleinschreibung. Falsch geschriebene Wörter bleiben genau so falsch, wie sie geschrieben stehen. Ergänze keine fehlenden Wörter oder Satzzeichen. Wörter, die du nicht sicher lesen kannst, ersetzt du durch [?]. Durchgestrichenes lässt du weg. Zeilenumbrüche innerhalb eines Absatzes werden zu Leerzeichen, Absätze bleiben als Leerzeile. Gib NUR den abgeschriebenen Text aus, ohne Kommentar.';
+
+function cleanOcr(md) {
+  return String(md || '').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/^#{1,6}\s*/gm, '').replace(/\*\*|__/g, '').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+async function transcribe() {
+  const key = $('apikey').value.trim();
+  if (!key) return setStatus('Bitte zuerst den Mistral-Key eintragen.', true);
+  if (!photoData) return setStatus('Bitte zuerst ein Foto wählen.', true);
+  const method = $('photoMethod').value;
+  $('photoGo').disabled = true;
+  setStatus('Abschrift wird erstellt …');
+  const t0 = Date.now();
+  let timer;
+  const timeout = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('Zeitüberschreitung (90 s).')), 90000); });
+  try {
+    let text = '', raw = '', label = '';
+    if (method === 'ocr') {
+      label = 'mistral-ocr-latest';
+      const res = await Promise.race([fetch('https://api.mistral.ai/v1/ocr', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+        body: JSON.stringify({ model: 'mistral-ocr-latest', document: { type: 'image_url', image_url: photoData } })
+      }), timeout]);
+      if (!res.ok) throw new Error('Fehler ' + res.status + ': ' + (await res.text()).slice(0, 300));
+      const data = await res.json();
+      raw = JSON.stringify(data, null, 1).slice(0, 6000);
+      text = cleanOcr((data.pages || []).map(p => p.markdown).join('\n\n'));
+    } else {
+      label = $('modelFoto').value.trim() || 'mistral-small-2603';
+      const res = await Promise.race([fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+        body: JSON.stringify({ model: label, temperature: 0, max_tokens: 1500, messages: [
+          { role: 'system', content: FOTO_SYSTEM },
+          { role: 'user', content: [{ type: 'text', text: 'Schreibe den Text auf dem Foto buchstabengetreu ab.' }, { type: 'image_url', image_url: photoData }] }
+        ] })
+      }), timeout]);
+      if (!res.ok) throw new Error('Fehler ' + res.status + ': ' + (await res.text()).slice(0, 300));
+      const data = await res.json();
+      raw = (data.choices && data.choices[0] && data.choices[0].message ? data.choices[0].message.content : '') || '';
+      text = String(raw).trim();
+    }
+    if (!text) throw new Error('Es wurde kein Text erkannt. Bitte ein schärferes Foto versuchen.');
+    $('text').value = text; photoOrig = text; fromPhoto = true;
+    $('photoHint').style.display = ''; $('photoOk').checked = false;
+    updateCount(); resetRun();
+    const info = 'Abschrift: ' + label + ' · ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s';
+    setStatus(testmode() ? info : 'Abschrift erstellt. Bitte prüfen.');
+    if (testmode()) { const d = el('details'); d.appendChild(el('summary', '', 'Rohantwort der Abschrift')); d.appendChild(el('pre', '', raw)); $('status').appendChild(d); }
+  } catch (e) {
+    setStatus((e.message || String(e)) + (e instanceof TypeError ? ' (Netzwerkfehler: Verbindung oder Browser-Sperre?)' : ''), true);
+  } finally {
+    clearTimeout(timer);
+    $('photoGo').disabled = false;
+  }
+}
+
+function changedWords(a, b) {
+  const m = {};
+  String(a).split(/\s+/).filter(Boolean).forEach(w => { m[w] = (m[w] || 0) + 1; });
+  let n = 0;
+  String(b).split(/\s+/).filter(Boolean).forEach(w => { if (m[w] > 0) m[w]--; else n++; });
+  return n;
+}
+
 function resetRun() { prevRun = null; ctx = null; $('go').textContent = 'Feedback holen'; $('result').innerHTML = ''; setStatus(''); }
 
 function init() {
@@ -748,13 +867,26 @@ function init() {
   showCriteria();
   $('text').addEventListener('input', updateCount);
   $('go').addEventListener('click', run);
-  $('clear').addEventListener('click', () => { $('text').value = ''; updateCount(); resetRun(); });
+  $('clear').addEventListener('click', () => { $('text').value = ''; fromPhoto = false; photoOrig = ''; $('photoHint').style.display = 'none'; updateCount(); resetRun(); });
+  $('photoBtn').addEventListener('click', () => $('photoFile').click());
+  $('photoFile').addEventListener('change', async () => {
+    const f = $('photoFile').files[0];
+    if (!f) return;
+    try {
+      photoData = await loadPhoto(f);
+      $('photoImg').src = photoData;
+      $('photoBox').classList.remove('hidden2');
+      $('photoInfo').textContent = Math.round(photoData.length * 0.75 / 1024) + ' KB';
+      setStatus('');
+    } catch (e) { setStatus(e.message, true); }
+  });
+  $('photoGo').addEventListener('click', transcribe);
   $('forget').addEventListener('click', () => { store('tfd_key', null); $('apikey').value = ''; });
   $('example').addEventListener('click', () => {
     niveau = BEISPIEL.niveau; jahr = BEISPIEL.jahr; modus = NIVEAUS[niveau].modus;
     renderNiveau(); renderJahr(); renderModus();
     sel.value = BEISPIEL.sorte; showCriteria();
-    $('text').value = BEISPIEL.text; updateCount(); resetRun();
+    $('text').value = BEISPIEL.text; fromPhoto = false; $('photoHint').style.display = 'none'; updateCount(); resetRun();
   });
   $('apikey').value = load('tfd_key');
   updateCount();
