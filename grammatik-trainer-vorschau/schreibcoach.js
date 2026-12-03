@@ -862,6 +862,7 @@ function screen() {
   h += resultHtml();
 
   h += '<details class="card"><summary style="cursor:pointer;font-weight:700">Test mit echter KI (nur Vorschau)</summary>' +
+    '<p class="muted">Stand des Schreibcoach-Codes: 20261203c (3 Teilanfragen, 2. Versuch ohne JSON-Modus)</p>' +
     '<p class="muted">Ohne Key zeigt die Vorschau ein Beispiel-Feedback. Mit deinem Mistral-Key geht die Anfrage direkt von diesem Gerät an Mistral. Der Key bleibt nur in diesem Browser.</p>' +
     '<label class="sc-l" for="sc-key">Mistral-API-Key</label><input type="password" id="sc-key" autocomplete="off" value="' + E(st.key) + '" placeholder="Key einfügen">' +
     '<label class="sc-l" for="sc-mk">Modell für «Kurz» und «Erkläre mir das»</label><input type="text" id="sc-mk" value="' + E(st.modelKurz) + '">' +
