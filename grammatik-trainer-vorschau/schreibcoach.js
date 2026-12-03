@@ -868,7 +868,9 @@ async function callMistral(key, model, messages, opts) {
       throw new Error('Fehler ' + res.status + ': ' + d);
     }
     const data = await res.json();
-    const c = data && data.choices && data.choices[0] && data.choices[0].message ? data.choices[0].message.content : '';
+    let c = data && data.choices && data.choices[0] && data.choices[0].message ? data.choices[0].message.content : '';
+    if (Array.isArray(c)) c = c.map(p => typeof p === 'string' ? p : (p && typeof p.text === 'string' ? p.text : (p && p.type === 'text' && p.content ? String(p.content) : ''))).join('');
+    else if (c && typeof c === 'object') c = typeof c.text === 'string' ? c.text : '';
     return { content: String(c || ''), usage: data.usage, finish: data && data.choices && data.choices[0] ? data.choices[0].finish_reason : '' };
   } finally { clearTimeout(timer); }
 }
