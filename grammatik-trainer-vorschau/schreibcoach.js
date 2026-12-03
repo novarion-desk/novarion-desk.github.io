@@ -566,6 +566,7 @@ function injectCss() {
     '.sc .sc-anno.h-r .sc-m-r sup,.sc .sc-anno.h-gr .sc-m-gr sup,.sc .sc-anno.h-z .sc-m-z sup,.sc .sc-anno.h-t .sc-m-t sup,.sc .sc-anno.h-w .sc-m-w sup,.sc .sc-anno.h-sb .sc-m-sb sup,.sc .sc-anno.h-st .sc-m-st sup,.sc .sc-anno.h-i .sc-m-i sup{display:none}',
     '.sc .sc-anno-box{position:sticky;bottom:.6rem;margin-top:.6rem;padding:.7rem .9rem;border-radius:.6rem;background:var(--primary-l);font-size:.96rem;border:1.5px solid var(--line2);box-shadow:0 2px 10px rgba(0,0,0,.15)}',
     '.sc .sc-kor{display:grid;grid-template-columns:auto 1fr;gap:.2rem .7rem;margin-bottom:.8rem;align-items:start}.sc .sc-kor .tp{font-weight:800;border-width:2px;border-style:solid;border-radius:.5rem;padding:0 .4rem}.sc .sc-kor .d{grid-column:2}',
+    '.sc .sc-tp{display:inline-block;min-width:1.9rem;text-align:center;font-size:.85rem;font-weight:800;border-width:2px;border-style:solid;border-radius:.5rem;padding:0 .35rem;margin-right:.3rem;vertical-align:middle}',
     '.sc .sc-uns-t{font-size:.8rem;color:var(--muted);border:1px dashed var(--muted);border-radius:999px;padding:0 .4rem;margin-left:.3rem;white-space:nowrap}',
     '.sc ol.sc-steps{margin:0;padding-left:1.3rem}.sc ol.sc-steps li{margin-bottom:.5rem;font-weight:600}',
     '.sc .sc-um{margin-bottom:.8rem;padding:.6rem .8rem;border:1px solid var(--line2);border-radius:.6rem}',
@@ -635,47 +636,21 @@ function resultHtml() {
   if (st.cmp) h += card('Seit dem letzten Mal', E(st.cmp.behoben + ' von ' + st.cmp.vorher + ' Fehlern behoben' + (st.cmp.neu ? ', ' + st.cmp.neu + ' neu dazugekommen.' : '.')), 'sc-hl');
   if (lang && fb.schritte.length) h += card('Deine nächsten Schritte', '<ol class="sc-steps">' + fb.schritte.map(x => '<li>' + E(x) + '</li>').join('') + '</ol>', 'sc-hl');
   if (fb.gelingt.length) h += card('Das gelingt schon', '<ul class="sc-list">' + fb.gelingt.map(g => '<li>' + E(g.punkt) + stelleHtml(g.stellen) + '</li>').join('') + '</ul>');
-  if (fb.textsorte.length) h += card('Check: Textsorte', fb.textsorte.map(t => '<div class="sc-check"><span class="sc-badge sc-b-' + t.status + '">' + MERKMAL_LABEL[t.status] + '</span><span class="t">' + E(t.merkmal) + '</span>' + (t.begruendung ? '<div class="d">' + E(t.begruendung) + '</div>' : '') + '</div>').join(''));
-  if (fb.verbessern.length) {
-    const title = st.fbModus === 'kurz' ? 'Das kannst du verbessern' : 'Das kannst du bei Inhalt und Textsorte verbessern';
-    h += card(title, '<ul class="sc-list">' + fb.verbessern.map(v =>
-      '<li>' + (v.bereich && st.fbModus === 'kurz' ? '<b>' + E(bereichName(v.bereich)) + ': </b>' : '') + E(v.tipp) + stelleHtml(v.stellen) + expBtn({ kind: 'tipp', tipp: v.tipp, stelle: v.stelle, bereich: v.bereich }) + '</li>').join('') + '</ul>');
-  }
-  fb.bereiche.forEach(b => {
-    h += card(bereichName(b.bereich),
-      '<div class="sc-bw"><span class="sc-badge sc-b-' + b.status + '">' + STATUS_LABEL[b.status] + '</span><span>' + E(b.bewertung) + '</span></div>' +
-      (b.hinweise.length ? '<ul class="sc-list">' + b.hinweise.map(x => '<li>' + E(x.tipp) + stelleHtml(x.stellen) + expBtn({ kind: 'tipp', tipp: x.tipp, stelle: x.stelle, bereich: b.bereich }) + '</li>').join('') + '</ul>' : ''));
-  });
-  if (lang && fb.korrekturen.length) {
-    const grp = ['Gr', 'Z', 'T', 'W', 'Sb', 'St'].filter(t => fb.korrekturen.some(k => k.typ === t));
-    h += card('Weitere Korrekturen', grp.map(t => '<h4 style="margin:.6rem 0 .3rem">' + E(TYP_INFO[t].name) + '</h4>' + fb.korrekturen.filter(k => k.typ === t).map(k =>
+  const tipps = (list, bereich) => list.length ? '<ul class="sc-list">' + list.map(x => '<li>' + E(x.tipp) + stelleHtml(x.stellen) + expBtn({ kind: 'tipp', tipp: x.tipp, stelle: x.stelle, bereich: bereich }) + '</li>').join('') + '</ul>' : '';
+  const korRows = types => {
+    const rows = fb.korrekturen.filter(k => types.indexOf(k.typ) !== -1);
+    if (!rows.length) return '';
+    const mehr = types.filter(t => rows.some(k => k.typ === t)).length > 1;
+    return types.filter(t => rows.some(k => k.typ === t)).map(t => (mehr ? '<h4 style="margin:.8rem 0 .3rem">' + E(TYP_INFO[t].name) + '</h4>' : '') + rows.filter(k => k.typ === t).map(k =>
       '<div class="sc-kor"><span class="tp sc-m-' + TYP_INFO[t].col + '">' + t + '</span><span><span class="sc-falsch">' + E(k.stelle) + '</span> → <span class="sc-richtig">' + E(k.korrektur) + '</span>' + (k.sicher ? '' : '<span class="sc-uns-t">unsicher</span>') + '</span>' +
-      '<div class="d">' + (k.hinweis ? E(k.hinweis) : '') + (k.sicher ? '' : ' <span class="muted">Wenn du es schon richtig hattest, ignoriere das.</span>') + expBtn({ kind: 'tipp', tipp: (k.hinweis || TYP_INFO[t].name) + ' (' + k.stelle + ' → ' + k.korrektur + ')', stelle: k.stelle, bereich: TYP_BEREICH[t] }) + '</div></div>').join('')).join('') +
-      (fb.limitK ? '<div class="muted">Es gibt vermutlich weitere Stellen. Lies deinen Text noch einmal durch.</div>' : ''));
-  }
-  if (lang && ab.umform && fb.umform.length) h += card('So könntest du es umformulieren',
-    fb.umform.map(u => '<div class="sc-um"><div class="st">Statt: «' + E(u.statt) + '»</div><div class="be">Besser: «' + E(u.besser) + '»</div>' + (u.grund ? '<div class="muted">' + E(u.grund) + '</div>' : '') + '</div>').join('') +
-    '<div class="muted">Das sind Anregungen. Formuliere in deinen eigenen Worten.</div>');
-  if (lang && ab.wort && st.fbText) {
-    const wsch = wortschatz(st.fbText);
-    let inner = '';
-    inner += wsch.haeufig.length ? '<p style="margin-top:0"><b>Oft verwendet:</b> ' + wsch.haeufig.map(x => '<span class="sc-tag">«' + E(x.wort) + '» ×' + x.n + '</span>').join('') + '</p>' : '';
-    inner += wsch.allerwelt.length ? '<p><b>Allerweltswörter</b> wirken oft blass. Prüfe, ob dir ein genaueres Wort einfällt:<br>' + wsch.allerwelt.map(x => '<span class="sc-tag">«' + E(x.wort) + '» ×' + x.n + '</span>').join('') + '</p>' : '';
-    if (ab.wort === 'voll' && fb.wortalt.length) inner += '<p><b>Ideen für genauere Wörter:</b></p><ul class="sc-list">' + fb.wortalt.map(w => '<li>«' + E(w.wort) + '» → ' + w.alternativen.map(E).join(', ') + '</li>').join('') + '</ul>';
-    if (!inner) inner = 'Keine auffälligen Wiederholungen. Gut!';
-    h += card('Wortschatz-Check', inner);
-  }
-  if (lang && ab.zahlen && st.fbText) {
-    const z = satzZahlen(st.fbText);
-    if (z.n) {
-      let inner = '<p style="margin-top:0"><b>' + z.n + ' Sätze</b> · durchschnittlich ' + String(z.avg).replace('.', ',') + ' Wörter pro Satz · kürzester Satz ' + z.min + ', längster ' + z.max + ' Wörter.</p>' +
-        z.lens.map((n, i) => '<div class="sc-sl"><span>' + (i + 1) + '</span><div class="b"><i style="width:' + Math.round(n / z.max * 100) + '%"></i></div><span>' + n + '</span></div>').join('') +
-        '<div class="muted" style="margin-top:.4rem">Jede Zeile ist ein Satz. Wechsle kurze und lange Sätze ab, dann liest sich der Text lebendiger.</div>';
-      if (z.gleich.length) inner += '<p><b>Gleiche Satzanfänge:</b> ' + z.gleich.map(g => g.n + ' Sätze beginnen mit «' + E(g.wort.charAt(0).toUpperCase() + g.wort.slice(1)) + '»').join(', ') + '. Versuche es einmal anders.</p>';
-      h += card('Satzbau in Zahlen', inner);
-    }
-  }
-  if (st.hadRs) {
+      '<div class="d">' + (k.hinweis ? E(k.hinweis) : '') + (k.sicher ? '' : ' <span class="muted">Wenn du es schon richtig hattest, ignoriere das.</span>') + expBtn({ kind: 'tipp', tipp: (k.hinweis || TYP_INFO[t].name) + ' (' + k.stelle + ' → ' + k.korrektur + ')', stelle: k.stelle, bereich: TYP_BEREICH[t] }) + '</div></div>').join('')).join('');
+  };
+  const bBlock = id => {
+    const b = fb.bereiche.filter(x => x.bereich === id)[0];
+    return b ? '<div class="sc-bw"><span class="sc-badge sc-b-' + b.status + '">' + STATUS_LABEL[b.status] + '</span><span>' + E(b.bewertung) + '</span></div>' + tipps(b.hinweise, id) : '';
+  };
+  const bcard = (title, typ, inner) => '<div class="card sc-bc"><h3 style="margin-top:0"><span class="sc-tp sc-m-' + TYP_INFO[typ].col + '">' + typ + '</span> ' + E(title) + '</h3>' + inner + '</div>';
+  const rsInner = () => {
     let inner;
     if (fb.rechtschreibung.length) {
       inner = '<table><tr><th>Falsch</th><th>Richtig</th><th>Regel</th></tr>' + fb.rechtschreibung.map(x => {
@@ -685,9 +660,57 @@ function resultHtml() {
         const btnOnly = btn.replace(/<div class="sc-expl">[\s\S]*<\/div>$/, '');
         return '<tr><td class="sc-falsch">' + E(x.falsch) + (x.sicher ? '' : '<span class="sc-uns-t">unsicher</span>') + '</td><td class="sc-richtig">' + E(x.richtig) + '</td><td>' + E(x.regel) + (x.sicher ? '' : ' <span class="muted">Wenn du es schon richtig hattest, ignoriere das.</span>') + btnOnly + '</td></tr>' + expl;
       }).join('') + '</table>';
-    } else inner = 'Es wurden keine sicheren Fehler gefunden.';
-    if (fb.rechtschreibung.length && fb.limitRs) inner += '<div class="muted">Es gibt vermutlich weitere Fehler. Lies deinen Text noch einmal durch' + (st.fbModus === 'kurz' ? ' oder wähle «Ausführlich».' : '.') + '</div>';
-    h += card('Rechtschreibung', inner);
+    } else inner = 'Es wurden keine Fehler gefunden.';
+    if (fb.rechtschreibung.length && fb.limitRs) inner += '<div class="muted">Es gibt vermutlich weitere Fehler. Lies deinen Text noch einmal durch' + (lang ? '.' : ' oder wähle «Ausführlich».') + '</div>';
+    return inner;
+  };
+
+  if (!lang) {
+    if (fb.verbessern.length) h += card('Das kannst du verbessern', '<ul class="sc-list">' + fb.verbessern.map(v =>
+      '<li>' + (v.bereich ? '<b>' + E(bereichName(v.bereich)) + ': </b>' : '') + E(v.tipp) + stelleHtml(v.stellen) + expBtn({ kind: 'tipp', tipp: v.tipp, stelle: v.stelle, bereich: v.bereich }) + '</li>').join('') + '</ul>');
+    if (st.hadRs) h += card('Rechtschreibung', rsInner());
+  } else {
+    // Inhalt und Textsorte
+    if (fb.textsorte.length || fb.verbessern.length) h += bcard('Inhalt und Textsorte', 'I',
+      fb.textsorte.map(t => '<div class="sc-check"><span class="sc-badge sc-b-' + t.status + '">' + MERKMAL_LABEL[t.status] + '</span><span class="t">' + E(t.merkmal) + '</span>' + (t.begruendung ? '<div class="d">' + E(t.begruendung) + '</div>' : '') + '</div>').join('') +
+      (fb.verbessern.length ? '<h4 style="margin:.8rem 0 .3rem">Das kannst du verbessern</h4>' + tipps(fb.verbessern, 'textsorte') : ''));
+    // Rechtschreibung
+    if (st.hadRs) h += bcard('Rechtschreibung', 'R', rsInner());
+    // Grammatik, Zeichensetzung, Zeitform
+    const gk = bBlock('grammatik') + korRows(['Gr', 'Z', 'T']);
+    if (gk) h += bcard('Grammatik, Zeichensetzung und Zeitform', 'Gr', gk);
+    // Wortwahl
+    let ww = bBlock('wortwahl') + korRows(['W']);
+    if (ab.wort && st.fbText) {
+      const wsch = wortschatz(st.fbText);
+      let inner = '';
+      inner += wsch.haeufig.length ? '<p style="margin-top:0"><b>Oft verwendet:</b> ' + wsch.haeufig.map(x => '<span class="sc-tag">«' + E(x.wort) + '» ×' + x.n + '</span>').join('') + '</p>' : '';
+      inner += wsch.allerwelt.length ? '<p><b>Allerweltswörter</b> wirken oft blass. Prüfe, ob dir ein genaueres Wort einfällt:<br>' + wsch.allerwelt.map(x => '<span class="sc-tag">«' + E(x.wort) + '» ×' + x.n + '</span>').join('') + '</p>' : '';
+      if (ab.wort === 'voll' && fb.wortalt.length) inner += '<p><b>Ideen für genauere Wörter:</b></p><ul class="sc-list">' + fb.wortalt.map(w => '<li>«' + E(w.wort) + '» → ' + w.alternativen.map(E).join(', ') + '</li>').join('') + '</ul>';
+      if (ww) ww += '<h4 style="margin:.8rem 0 .3rem">Wortschatz-Check</h4>' + (inner || '<p style="margin-top:0">Keine auffälligen Wiederholungen. Gut!</p>');
+      else if (fb.bereiche.some(x => x.bereich === 'wortwahl')) ww = '<h4 style="margin:.2rem 0 .3rem">Wortschatz-Check</h4>' + (inner || '<p style="margin-top:0">Keine auffälligen Wiederholungen. Gut!</p>');
+    }
+    if (ab.umform && fb.umform.length && (ww || fb.bereiche.some(x => x.bereich === 'wortwahl' || x.bereich === 'satzbau'))) ww += '<h4 style="margin:.8rem 0 .3rem">So könntest du es umformulieren</h4>' +
+      fb.umform.map(u => '<div class="sc-um"><div class="st">Statt: «' + E(u.statt) + '»</div><div class="be">Besser: «' + E(u.besser) + '»</div>' + (u.grund ? '<div class="muted">' + E(u.grund) + '</div>' : '') + '</div>').join('') +
+      '<div class="muted">Das sind Anregungen. Formuliere in deinen eigenen Worten.</div>';
+    if (ww) h += bcard('Wortwahl', 'W', ww);
+    // Satzbau
+    let sb = bBlock('satzbau') + korRows(['Sb']);
+    if (ab.zahlen && st.fbText && fb.bereiche.some(x => x.bereich === 'satzbau')) {
+      const z = satzZahlen(st.fbText);
+      if (z.n) {
+        let inner = '<p style="margin-top:0"><b>' + z.n + ' Sätze</b> · durchschnittlich ' + String(z.avg).replace('.', ',') + ' Wörter pro Satz · kürzester Satz ' + z.min + ', längster ' + z.max + ' Wörter.</p>' +
+          z.lens.map((n, i) => '<div class="sc-sl"><span>' + (i + 1) + '</span><div class="b"><i style="width:' + Math.round(n / z.max * 100) + '%"></i></div><span>' + n + '</span></div>').join('') +
+          '<div class="muted" style="margin-top:.4rem">Jede Zeile ist ein Satz. Wechsle kurze und lange Sätze ab, dann liest sich der Text lebendiger.</div>';
+        if (z.gleich.length) inner += '<p><b>Gleiche Satzanfänge:</b> ' + z.gleich.map(g => g.n + ' Sätze beginnen mit «' + E(g.wort.charAt(0).toUpperCase() + g.wort.slice(1)) + '»').join(', ') + '. Versuche es einmal anders.</p>';
+        sb += '<h4 style="margin:.8rem 0 .3rem">Satzbau in Zahlen</h4>' + inner;
+      }
+    }
+    if (sb) h += bcard('Satzbau', 'Sb', sb);
+    // Stil
+    const sti = bBlock('stil') + korRows(['St']);
+    if (sti) h += bcard('Stil und Ton', 'St', sti);
+    if (fb.limitK) h += '<div class="card sc-ai">Es gibt vermutlich weitere Stellen bei Grammatik, Zeichensetzung, Zeitform, Wortwahl oder Satzbau. Lies deinen Text noch einmal durch.</div>';
   }
   if (lang) {
     const ue = uebungen(fb, st.hadRs, id => window.GT && window.GT.chapters && window.GT.chapters[id]);
