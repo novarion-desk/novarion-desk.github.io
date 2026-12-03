@@ -375,18 +375,19 @@ function cleanFeedback(fb, text, niveau, modus, bereiche) {
   arr(fb && fb.gelingt).slice(0, L.maxGelingt).forEach(g => {
     if (g && str(g.punkt)) out.gelingt.push({ punkt: str(g.punkt), stelle: str(g.stelle) });
   });
-  arr(fb && fb.textsorte).forEach(t => {
+  const has = k => bereiche.indexOf(k) !== -1;
+  arr(!L.kurz && has('textsorte') ? fb && fb.textsorte : []).forEach(t => {
     if (!t || !str(t.merkmal)) return;
     out.textsorte.push({ merkmal: str(t.merkmal), status: normStatus(t.status), begruendung: str(t.begruendung) });
   });
-  arr(fb && fb.verbessern).slice(0, L.maxTipps).forEach(v => {
+  arr(fb && fb.verbessern).filter(v => L.kurz ? (!str(v && v.bereich) || bereiche.indexOf(str(v.bereich)) !== -1) : has('textsorte')).slice(0, L.maxTipps).forEach(v => {
     if (v && str(v.tipp)) {
       const b = str(v.bereich);
       out.verbessern.push({ tipp: str(v.tipp), stelle: str(v.stelle), bereich: BEREICHE.some(x => x.id === b) ? b : (L.kurz ? '' : 'textsorte') });
     }
   });
   const seenB = new Set();
-  arr(fb && fb.bereiche).forEach(b => {
+  arr(!L.kurz ? fb && fb.bereiche : []).forEach(b => {
     const id = str(b && b.bereich);
     if (STIL_BEREICHE.indexOf(id) === -1 || seenB.has(id) || bereiche.indexOf(id) === -1) return;
     seenB.add(id);
@@ -396,7 +397,7 @@ function cleanFeedback(fb, text, niveau, modus, bereiche) {
   });
   out.bereiche.sort((a, b) => STIL_BEREICHE.indexOf(a.bereich) - STIL_BEREICHE.indexOf(b.bereich));
   const seen = new Set();
-  arr(fb && fb.rechtschreibung).forEach(r => {
+  arr(has('rechtschreibung') ? fb && fb.rechtschreibung : []).forEach(r => {
     const f = str(r && r.falsch), ri = str(r && r.richtig);
     if (!f || !ri || f === ri || !String(text).includes(f) || seen.has(f)) { out.verworfen++; return; }
     seen.add(f);
