@@ -862,7 +862,7 @@ function screen() {
   h += resultHtml();
 
   h += '<details class="card"><summary style="cursor:pointer;font-weight:700">Test mit echter KI (nur Vorschau)</summary>' +
-    '<p class="muted">Stand des Schreibcoach-Codes: 20261203c (3 Teilanfragen, 2. Versuch ohne JSON-Modus)</p>' +
+    '<p class="muted">Stand des Schreibcoach-Codes: 20261203d (3 Teilanfragen, 2. Versuch ohne JSON-Modus)</p>' +
     '<p class="muted">Ohne Key zeigt die Vorschau ein Beispiel-Feedback. Mit deinem Mistral-Key geht die Anfrage direkt von diesem Gerät an Mistral. Der Key bleibt nur in diesem Browser.</p>' +
     '<label class="sc-l" for="sc-key">Mistral-API-Key</label><input type="password" id="sc-key" autocomplete="off" value="' + E(st.key) + '" placeholder="Key einfügen">' +
     '<label class="sc-l" for="sc-mk">Modell für «Kurz» und «Erkläre mir das»</label><input type="text" id="sc-mk" value="' + E(st.modelKurz) + '">' +
@@ -929,7 +929,9 @@ async function callMistral(key, model, messages, opts) {
   let timer;
   const timeout = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('Zeitüberschreitung (150 s).')), 150000); });
   try {
-    const body = { model: model, messages: messages, temperature: opts.temp == null ? 0.2 : opts.temp, max_tokens: opts.maxTokens };
+    const denker = /large|medium|magistral/i.test(String(model));
+    const body = { model: model, messages: messages, temperature: opts.temp == null ? 0.2 : opts.temp, max_tokens: denker ? Math.round(opts.maxTokens * 1.6) : opts.maxTokens };
+    if (denker) body.reasoning_effort = 'low';
     if (opts.json) body.response_format = { type: 'json_object' };
     const send = () => fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key }, body: JSON.stringify(body) });
     let res = await Promise.race([send(), timeout]);
@@ -942,7 +944,7 @@ async function callMistral(key, model, messages, opts) {
     }
     const data = await res.json();
     let c = data && data.choices && data.choices[0] && data.choices[0].message ? data.choices[0].message.content : '';
-    if (Array.isArray(c)) c = c.map(p => typeof p === 'string' ? p : (p && typeof p.text === 'string' ? p.text : (p && p.type === 'text' && p.content ? String(p.content) : ''))).join('');
+    if (Array.isArray(c)) c = c.filter(p => !(p && p.type === 'thinking')).map(p => typeof p === 'string' ? p : (p && typeof p.text === 'string' ? p.text : (p && p.type === 'text' && p.content ? String(p.content) : ''))).join('');
     else if (c && typeof c === 'object') c = typeof c.text === 'string' ? c.text : '';
     return { content: String(c || ''), usage: data.usage, finish: data && data.choices && data.choices[0] ? data.choices[0].finish_reason : '' };
   } finally { clearTimeout(timer); }
