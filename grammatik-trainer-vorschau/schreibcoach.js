@@ -325,7 +325,8 @@ const st = {
   jahr: 2, sorte: 'bericht', modus: null, fokus: [], text: '',
   fb: null, fbReal: false, meta: null, cmp: null, hadRs: false, fbModus: 'kurz',
   loading: false, err: '', expl: {}, explBusy: {}, explN: 0, items: [], ctx: null, prev: null,
-  key: '', modelKurz: 'mistral-small-2603', modelAusf: 'mistral-small-2603', testmode: true
+  key: '', modelKurz: 'mistral-small-2603', modelAusf: 'mistral-small-2603', testmode: true,
+  photo: '', photoMethod: 'ocr', modelFoto: 'mistral-small-2603', photoBusy: false, fromPhoto: false, photoOrig: '', photoOk: false, photoDemo: false
 };
 try { st.key = localStorage.getItem('tfd_key') || ''; } catch (e) {}
 
@@ -364,7 +365,10 @@ function injectCss() {
     '.sc .sc-ai{font-size:.9rem;color:var(--muted);border-style:dashed}',
     '.sc .sc-meta{font-size:.82rem;color:var(--muted);margin-top:.3rem}',
     '.sc .sc-err{color:var(--bad);font-weight:700;margin-top:.6rem}',
-    '.sc .sc-sub{color:var(--muted);margin:.2rem 0 0}'
+    '.sc .sc-sub{color:var(--muted);margin:.2rem 0 0}',
+    '.sc .sc-photo{border:1.5px dashed var(--line2);border-radius:.7rem;padding:.7rem;margin-bottom:.8rem}',
+    '.sc .sc-photo img{max-width:100%;max-height:240px;border-radius:.5rem;display:block;margin:.5rem 0}',
+    '.sc .sc-hint{background:var(--warn-l);border:1px solid #fde68a;border-radius:.6rem;padding:.6rem .8rem;margin-top:.6rem;font-size:.92rem}'
   ].join('\n');
   document.head.appendChild(s);
 }
@@ -427,10 +431,12 @@ function resultHtml() {
     } else inner = 'Es wurden keine sicheren Fehler gefunden.';
     h += card('Rechtschreibung', inner);
   }
+  if (st.fromPhoto) h += '<div class="card sc-ai">Dieser Text stammt aus einem Foto. Lesefehler bei der Abschrift sind möglich.</div>';
   h += '<div class="card sc-ai">' + E(KI_HINWEIS) + '</div>';
   if (st.fbReal && st.testmode && st.meta) {
     h += '<div class="sc-meta">Test: ' + (st.fbModus === 'kurz' ? 'Kurz' : 'Ausführlich') + ' · Modell ' + E(st.meta.model) + ' · ' + (st.meta.ms / 1000).toFixed(1) + ' s' +
       (st.meta.cost ? ' · Tokens: ' + st.meta.cost.inT + ' ein / ' + st.meta.cost.outT + ' aus · ca. $' + st.meta.cost.usd.toFixed(5) : '') +
+      (st.fromPhoto && !st.photoDemo ? ' · Foto: ' + changedWords(st.photoOrig, st.text) + ' Wörter an der Abschrift geändert' : '') +
       (fb.verworfen ? ' · ' + fb.verworfen + ' unsichere Rechtschreib-Einträge ausgeblendet' : '') + '</div>';
   }
   return h;
@@ -459,6 +465,15 @@ function screen() {
     '<div class="muted" style="margin-top:.4rem">' + (st.fokus.length ? 'Nur die gewählten Bereiche werden geprüft.' : 'Allgemein: Feedback zu allen Bereichen. Tippe einen Bereich an, um selbst auszuwählen.') + '</div></div>';
 
   h += '<div class="card"><h3 style="margin-top:0">2. Dein Text</h3>' +
+    '<div class="sc-photo"><button type="button" class="btn sm" data-a="sc-photo">📷 Handschrift fotografieren / Bild wählen</button>' +
+    '<input type="file" id="sc-file" accept="image/*" style="display:none">' +
+    (st.photo ? '<img src="' + st.photo + '" alt="Foto des handgeschriebenen Textes">' +
+      (st.key ? '<label class="sc-l" for="sc-pm">Abschrift erstellen mit</label><select id="sc-pm"><option value="ocr"' + (st.photoMethod === 'ocr' ? ' selected' : '') + '>Mistral OCR (mistral-ocr-latest)</option><option value="chat"' + (st.photoMethod === 'chat' ? ' selected' : '') + '>Chat-Modell mit Bild</option></select>' : '<div class="muted">Ohne Key zeigt die Vorschau eine Beispiel-Abschrift.</div>') +
+      '<div class="sc-row"><span class="muted">' + Math.round(st.photo.length * 0.75 / 1024) + ' KB</span><button type="button" class="btn primary" data-a="sc-transcribe"' + (st.photoBusy ? ' disabled' : '') + '>' + (st.photoBusy ? 'Einen Moment …' : 'Abschrift erstellen') + '</button></div>' : '') +
+    (st.fromPhoto ? '<div class="sc-hint"><b>Abschrift prüfen:</b> Vergleiche mit dem Foto. Korrigiere nur Stellen, die die KI falsch <i>gelesen</i> hat. Deine eigenen Rechtschreibfehler lässt du stehen, sonst kann ich sie nicht finden. <span class="muted">[?] = nicht lesbar.</span>' +
+      (st.photoDemo ? '<div class="muted" style="margin-top:.3rem">Vorschau: Das ist eine Beispiel-Abschrift, nicht dein Foto.</div>' : '') +
+      '<div style="margin-top:.5rem"><label><input type="checkbox" id="sc-ok"' + (st.photoOk ? ' checked' : '') + '> Die Abschrift stimmt mit meinem Text überein.</label></div></div>' : '') +
+    '</div>' +
     '<textarea id="sc-text" placeholder="Text hier eintippen oder einfügen …">' + E(st.text) + '</textarea>' +
     '<div class="sc-row"><span class="muted" id="sc-count">' + w + ' Wörter' + (w > MAX_WOERTER ? ' (zu lang, höchstens ' + MAX_WOERTER + ')' : '') + '</span>' +
     '<span><button type="button" class="btn sm" data-a="sc-example">Beispieltext</button> <button type="button" class="btn sm" data-a="sc-clear">Leeren</button></span></div>' +
@@ -473,6 +488,7 @@ function screen() {
     '<label class="sc-l" for="sc-key">Mistral-API-Key</label><input type="password" id="sc-key" autocomplete="off" value="' + E(st.key) + '" placeholder="Key einfügen">' +
     '<label class="sc-l" for="sc-mk">Modell für «Kurz» und «Erkläre mir das»</label><input type="text" id="sc-mk" value="' + E(st.modelKurz) + '">' +
     '<label class="sc-l" for="sc-ma">Modell für «Ausführlich»</label><input type="text" id="sc-ma" value="' + E(st.modelAusf) + '">' +
+    '<label class="sc-l" for="sc-mf">Modell für Foto, Methode «Chat-Modell»</label><input type="text" id="sc-mf" value="' + E(st.modelFoto) + '">' +
     '<div class="sc-row"><label class="muted"><input type="checkbox" id="sc-tm"' + (st.testmode ? ' checked' : '') + '> Tokens und Kosten anzeigen</label></div></details>';
   h += '</div>';
   return h;
@@ -526,6 +542,81 @@ async function callMistral(key, model, messages, opts) {
   } finally { clearTimeout(timer); }
 }
 
+/* ----- Handschrift-Foto ----- */
+const FOTO_SYSTEM = 'Du schreibst handgeschriebene Schülertexte buchstabengetreu ab (Transkription). WICHTIG: Korrigiere NICHTS. Keine Rechtschreibung, keine Grammatik, keine Zeichensetzung, keine Gross-/Kleinschreibung. Falsch geschriebene Wörter bleiben genau so falsch, wie sie geschrieben stehen. Ergänze keine fehlenden Wörter oder Satzzeichen. Wörter, die du nicht sicher lesen kannst, ersetzt du durch [?]. Durchgestrichenes lässt du weg. Zeilenumbrüche innerhalb eines Absatzes werden zu Leerzeichen, Absätze bleiben als Leerzeile. Gib NUR den abgeschriebenen Text aus, ohne Kommentar.';
+
+function loadPhoto(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const f = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * f); c.height = Math.round(img.naturalHeight * f);
+      const g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Das Bild konnte nicht gelesen werden.')); };
+    img.src = url;
+  });
+}
+function cleanOcr(md) {
+  return String(md || '').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/^#{1,6}\s*/gm, '').replace(/\*\*|__/g, '').replace(/\n{3,}/g, '\n\n').trim();
+}
+function changedWords(a, b) {
+  const m = {};
+  String(a).split(/\s+/).filter(Boolean).forEach(w => { m[w] = (m[w] || 0) + 1; });
+  let n = 0;
+  String(b).split(/\s+/).filter(Boolean).forEach(w => { if (m[w] > 0) m[w]--; else n++; });
+  return n;
+}
+async function postJson(url, key, body) {
+  let timer;
+  const timeout = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('Zeitüberschreitung (90 s).')), 90000); });
+  try {
+    const res = await Promise.race([fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key }, body: JSON.stringify(body) }), timeout]);
+    if (!res.ok) {
+      if (res.status === 401) throw new Error('Der Key wurde abgelehnt (401). Bitte prüfen.');
+      if (res.status === 429) throw new Error('Zu viele Anfragen oder Limit erreicht (429). Bitte kurz warten.');
+      throw new Error('Fehler ' + res.status + ': ' + (await res.text()).slice(0, 300));
+    }
+    return await res.json();
+  } finally { clearTimeout(timer); }
+}
+async function transcribe() {
+  if (!st.photo || st.photoBusy) return;
+  st.photoBusy = true; st.err = ''; render();
+  const t0 = Date.now();
+  try {
+    let text = '';
+    if (!st.key) {
+      await sleep(900);
+      text = BEISPIEL.text; st.photoDemo = true;
+    } else {
+      st.photoDemo = false;
+      if (st.photoMethod === 'ocr') {
+        const d = await postJson('https://api.mistral.ai/v1/ocr', st.key, { model: 'mistral-ocr-latest', document: { type: 'image_url', image_url: st.photo } });
+        text = cleanOcr((d.pages || []).map(p => p.markdown).join('\n\n'));
+      } else {
+        const d = await postJson(API_URL, st.key, { model: st.modelFoto, temperature: 0, max_tokens: 1500, messages: [
+          { role: 'system', content: FOTO_SYSTEM },
+          { role: 'user', content: [{ type: 'text', text: 'Schreibe den Text auf dem Foto buchstabengetreu ab.' }, { type: 'image_url', image_url: st.photo }] }] });
+        text = String((d.choices && d.choices[0] && d.choices[0].message ? d.choices[0].message.content : '') || '').trim();
+      }
+      if (!text) throw new Error('Es wurde kein Text erkannt. Bitte ein schärferes Foto versuchen.');
+    }
+    st.text = text; st.photoOrig = text; st.fromPhoto = true; st.photoOk = false; st.prev = null;
+    resetResult();
+    if (st.key && st.testmode) st.err = '';
+  } catch (e) {
+    st.err = (e.message || String(e)) + (e instanceof TypeError ? ' (Netzwerkfehler: Verbindung oder Browser-Sperre?)' : '');
+  }
+  st.photoBusy = false; render();
+}
+
 function resetResult() { st.fb = null; st.cmp = null; st.expl = {}; st.explBusy = {}; st.explN = 0; st.err = ''; }
 
 async function go() {
@@ -533,6 +624,7 @@ async function go() {
   const w = countWords(text);
   if (w < MIN_WOERTER) { st.err = 'Der Text ist zu kurz (mindestens ' + MIN_WOERTER + ' Wörter).'; render(); return; }
   if (w > MAX_WOERTER) { st.err = 'Der Text ist zu lang (höchstens ' + MAX_WOERTER + ' Wörter).'; render(); return; }
+  if (st.fromPhoto && !st.photoOk) { st.err = 'Bitte die Abschrift prüfen und bestätigen (Häkchen bei «Die Abschrift stimmt …»).'; render(); return; }
   const bereiche = effectiveBereiche(st.fokus);
   const mo = curModus();
   const hadRs = bereiche.indexOf('rechtschreibung') !== -1;
@@ -597,8 +689,10 @@ function click(a, b, v) {
       else { const i = st.fokus.indexOf(v); if (i === -1) st.fokus.push(v); else st.fokus.splice(i, 1); if (st.fokus.length === BEREICHE.length) st.fokus = []; }
       render(); break;
     }
-    case 'sc-example': st.text = BEISPIEL.text; st.sorte = BEISPIEL.sorte; st.prev = null; resetResult(); render(); break;
-    case 'sc-clear': st.text = ''; st.prev = null; resetResult(); render(); break;
+    case 'sc-example': st.text = BEISPIEL.text; st.sorte = BEISPIEL.sorte; st.prev = null; st.fromPhoto = false; st.photoOk = false; resetResult(); render(); break;
+    case 'sc-clear': st.text = ''; st.prev = null; st.fromPhoto = false; st.photoOk = false; st.photo = ''; resetResult(); render(); break;
+    case 'sc-photo': { const f = document.getElementById('sc-file'); if (f) f.click(); break; }
+    case 'sc-transcribe': transcribe(); break;
     case 'sc-go': go(); break;
     case 'sc-explain': explain(Number(v)); break;
   }
@@ -611,12 +705,20 @@ document.addEventListener('input', e => {
   else if (t.id === 'sc-key') st.key = t.value.trim();
   else if (t.id === 'sc-mk') st.modelKurz = t.value.trim() || 'mistral-small-2603';
   else if (t.id === 'sc-ma') st.modelAusf = t.value.trim() || 'mistral-small-2603';
+  else if (t.id === 'sc-mf') st.modelFoto = t.value.trim() || 'mistral-small-2603';
 });
 document.addEventListener('change', e => {
   const t = e.target;
   if (!t || !t.id) return;
   if (t.id === 'sc-sorte') { st.sorte = t.value; resetResult(); render(); }
   else if (t.id === 'sc-tm') { st.testmode = t.checked; render(); }
+  else if (t.id === 'sc-ok') st.photoOk = t.checked;
+  else if (t.id === 'sc-pm') st.photoMethod = t.value;
+  else if (t.id === 'sc-file') {
+    const f = t.files && t.files[0];
+    if (!f) return;
+    loadPhoto(f).then(d => { st.photo = d; st.err = ''; render(); }).catch(err => { st.err = err.message; render(); });
+  }
 });
 
 window.SC = { startSection: startSection, screen: screen, click: click };
