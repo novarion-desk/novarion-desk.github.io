@@ -277,13 +277,31 @@ function buildExplainMessages(niveau, jahr, sorteId, text, item) {
   return [ { role: 'system', content: system }, { role: 'user', content: user } ];
 }
 
+function repairJson(s) {
+  /* Abgeschnittenes JSON retten: bis zum letzten vollständigen Eintrag kürzen und Klammern schliessen. */
+  const stack = []; let inStr = false, esc = false, cut = -1, cutStack = null;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (inStr) { if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === '"') inStr = false; continue; }
+    if (ch === '"') inStr = true;
+    else if (ch === '{' || ch === '[') stack.push(ch);
+    else if (ch === '}' || ch === ']') { stack.pop(); cut = i + 1; cutStack = stack.slice(); }
+    else if (ch === ',') { cut = i; cutStack = stack.slice(); }
+  }
+  if (cut < 0) throw new Error('Nicht rettbar.');
+  let out = s.slice(0, cut);
+  for (let i = cutStack.length - 1; i >= 0; i--) out += cutStack[i] === '{' ? '}' : ']';
+  return JSON.parse(out);
+}
+
 function parseModelJson(raw) {
   let s = String(raw || '').trim();
   s = s.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
   const a = s.indexOf('{');
+  if (a === -1) throw new Error('Keine JSON-Antwort erhalten.');
   const b = s.lastIndexOf('}');
-  if (a === -1 || b === -1 || b < a) throw new Error('Keine JSON-Antwort erhalten.');
-  return JSON.parse(s.slice(a, b + 1));
+  if (b > a) { try { return JSON.parse(s.slice(a, b + 1)); } catch (e) {} }
+  return repairJson(s.slice(a));
 }
 
 function arr(x) { return Array.isArray(x) ? x : []; }
@@ -769,7 +787,7 @@ function screen() {
     '<span><button type="button" class="btn sm" data-a="sc-example">Beispieltext</button> <button type="button" class="btn sm" data-a="sc-clear">Leeren</button></span></div>' +
     '<div class="sc-row"><span class="muted">Bitte keine Namen oder persönlichen Angaben eingeben.</span>' +
     '<button type="button" class="btn primary" data-a="sc-go"' + (st.loading ? ' disabled' : '') + '>' + (st.loading ? 'Einen Moment …' : st.prev ? 'Nochmals prüfen' : 'Feedback holen') + '</button></div>' +
-    (st.err ? '<div class="sc-err">' + E(st.err) + '</div>' : '') + '</div>';
+    (st.err ? '<div class="sc-err">' + E(st.err) + '</div>' : '') + (st.err && st.rawDebug && st.key ? '<details><summary>Rohantwort (Test)</summary><pre style="white-space:pre-wrap;font-size:12px">' + E(st.rawDebug) + '</pre></details>' : '') + '</div>';
 
   h += resultHtml();
 
@@ -851,7 +869,7 @@ async function callMistral(key, model, messages, opts) {
     }
     const data = await res.json();
     const c = data && data.choices && data.choices[0] && data.choices[0].message ? data.choices[0].message.content : '';
-    return { content: String(c || ''), usage: data.usage };
+    return { content: String(c || ''), usage: data.usage, finish: data && data.choices && data.choices[0] ? data.choices[0].finish_reason : '' };
   } finally { clearTimeout(timer); }
 }
 
@@ -930,7 +948,7 @@ async function transcribe() {
   st.photoBusy = false; render();
 }
 
-function resetResult() { st.fb = null; st.cmp = null; st.expl = {}; st.explBusy = {}; st.explN = 0; st.err = ''; }
+function resetResult() { st.rawDebug = ''; st.fb = null; st.cmp = null; st.expl = {}; st.explBusy = {}; st.explN = 0; st.err = ''; }
 
 async function go() {
   const text = (st.text || '').trim();
@@ -952,9 +970,9 @@ async function go() {
     } else {
       try { localStorage.setItem('tfd_key', st.key); } catch (e) {}
       const model = mo === 'kurz' ? st.modelKurz : st.modelAusf;
-      const r = await callMistral(st.key, model, buildMessages(S.niv, st.jahr, st.sorte, text, mo, bereiche), { json: true, maxTokens: mo === 'kurz' ? 1200 : 5000 });
+      const r = await callMistral(st.key, model, buildMessages(S.niv, st.jahr, st.sorte, text, mo, bereiche), { json: true, maxTokens: mo === 'kurz' ? 1200 : 8000 });
       let parsed;
-      try { parsed = parseModelJson(r.content); } catch (e) { throw new Error('Die Antwort war kein gültiges JSON. Bitte nochmals versuchen.'); }
+      try { parsed = parseModelJson(r.content); } catch (e) { st.rawDebug = String(r.content || '').slice(0, 1500); throw new Error('Die Antwort war kein gültiges JSON (Ende: ' + (r.finish || '?') + '). Bitte nochmals versuchen.'); }
       st.fb = cleanFeedback(parsed, text, S.niv, mo, bereiche);
       st.fbReal = true;
       st.meta = { model: model, ms: Date.now() - t0, cost: estimateCost(model, r.usage) };
