@@ -554,7 +554,7 @@ function injectCss() {
     '.sc .sc-photo{border:1.5px dashed var(--line2);border-radius:.7rem;padding:.7rem;margin-bottom:.8rem}',
     '.sc .sc-photo img{max-width:100%;max-height:240px;border-radius:.5rem;display:block;margin:.5rem 0}',
     '.sc .sc-hint{background:var(--warn-l);border:1px solid #fde68a;border-radius:.6rem;padding:.6rem .8rem;margin-top:.6rem;font-size:.92rem}',
-    '.sc .sc-anno{white-space:pre-wrap;line-height:1.9;font-size:1.02rem}',
+    '.sc .sc-anno{white-space:pre-wrap;line-height:2;font-size:1.08rem}',
     '.sc mark.sc-m{cursor:pointer;border-radius:.3rem;padding:.05rem .15rem;color:inherit;border-bottom:2px solid}',
     '.sc mark.sc-m sup{font-size:.62em;font-weight:800;margin-left:1px}',
     '.sc .sc-m-r{background:#fecaca;border-color:#dc2626}.sc .sc-m-gr{background:#fed7aa;border-color:#ea580c}.sc .sc-m-z{background:#fef08a;border-color:#ca8a04}.sc .sc-m-t{background:#bbf7d0;border-color:#16a34a}',
@@ -564,7 +564,7 @@ function injectCss() {
     '.sc .sc-lg{font:inherit;font-size:.82rem;border-width:2px;border-style:solid;border-radius:999px;padding:.2rem .6rem;cursor:pointer;color:var(--text)}.sc .sc-lg[aria-pressed=false]{background:var(--surface);opacity:.5;text-decoration:line-through}',
     '.sc .sc-anno.h-r .sc-m-r,.sc .sc-anno.h-gr .sc-m-gr,.sc .sc-anno.h-z .sc-m-z,.sc .sc-anno.h-t .sc-m-t,.sc .sc-anno.h-w .sc-m-w,.sc .sc-anno.h-sb .sc-m-sb,.sc .sc-anno.h-st .sc-m-st,.sc .sc-anno.h-i .sc-m-i{background:none;border-color:transparent}',
     '.sc .sc-anno.h-r .sc-m-r sup,.sc .sc-anno.h-gr .sc-m-gr sup,.sc .sc-anno.h-z .sc-m-z sup,.sc .sc-anno.h-t .sc-m-t sup,.sc .sc-anno.h-w .sc-m-w sup,.sc .sc-anno.h-sb .sc-m-sb sup,.sc .sc-anno.h-st .sc-m-st sup,.sc .sc-anno.h-i .sc-m-i sup{display:none}',
-    '.sc .sc-anno-box{margin-top:.6rem;padding:.6rem .8rem;border-radius:.6rem;background:var(--primary-l);font-size:.94rem}',
+    '.sc .sc-anno-box{position:sticky;bottom:.6rem;margin-top:.6rem;padding:.7rem .9rem;border-radius:.6rem;background:var(--primary-l);font-size:.96rem;border:1.5px solid var(--line2);box-shadow:0 2px 10px rgba(0,0,0,.15)}',
     '.sc .sc-kor{display:grid;grid-template-columns:auto 1fr;gap:.2rem .7rem;margin-bottom:.8rem;align-items:start}.sc .sc-kor .tp{font-weight:800;border-width:2px;border-style:solid;border-radius:.5rem;padding:0 .4rem}.sc .sc-kor .d{grid-column:2}',
     '.sc .sc-uns-t{font-size:.8rem;color:var(--muted);border:1px dashed var(--muted);border-radius:999px;padding:0 .4rem;margin-left:.3rem;white-space:nowrap}',
     '.sc ol.sc-steps{margin:0;padding-left:1.3rem}.sc ol.sc-steps li{margin-bottom:.5rem;font-weight:600}',
@@ -618,11 +618,8 @@ function resultHtml() {
   st.items = [];
   let h = '';
   if (!st.fbReal) h += '<div class="sc-banner">Vorschau: Das ist ein <b>Beispiel-Feedback</b> zum Beispieltext. Es gehört nicht zu deinem Text. Mit einem Mistral-Key (ganz unten) gibt es echtes Feedback.</div>';
-  if (fb.kurzfazit) h += card('Kurzfazit', E(fb.kurzfazit), 'sc-hl');
-  if (st.cmp) h += card('Seit dem letzten Mal', E(st.cmp.behoben + ' von ' + st.cmp.vorher + ' Fehlern behoben' + (st.cmp.neu ? ', ' + st.cmp.neu + ' neu dazugekommen.' : '.')), 'sc-hl');
   const ab = ausbau(st.fbNiv || S.niv);
   const lang = st.fbModus !== 'kurz';
-  if (lang && fb.schritte.length) h += card('Deine nächsten Schritte', '<ol class="sc-steps">' + fb.schritte.map(x => '<li>' + E(x) + '</li>').join('') + '</ol>', 'sc-hl');
   st.marks = [];
   if (st.fbText) {
     st.marks = annoMarks(st.fbText, fb, st.hadRs);
@@ -634,6 +631,9 @@ function resultHtml() {
         '<div class="sc-anno-box" id="sc-anno-box">Tippe auf eine markierte Stelle, dann steht hier der Kommentar. Mit den Knöpfen oben blendest du Bereiche aus. Gestrichelt = unsicher: Wenn du es schon richtig hattest, ignoriere es.</div>');
     }
   }
+  if (fb.kurzfazit) h += card('Kurzfazit', E(fb.kurzfazit), 'sc-hl');
+  if (st.cmp) h += card('Seit dem letzten Mal', E(st.cmp.behoben + ' von ' + st.cmp.vorher + ' Fehlern behoben' + (st.cmp.neu ? ', ' + st.cmp.neu + ' neu dazugekommen.' : '.')), 'sc-hl');
+  if (lang && fb.schritte.length) h += card('Deine nächsten Schritte', '<ol class="sc-steps">' + fb.schritte.map(x => '<li>' + E(x) + '</li>').join('') + '</ol>', 'sc-hl');
   if (fb.gelingt.length) h += card('Das gelingt schon', '<ul class="sc-list">' + fb.gelingt.map(g => '<li>' + E(g.punkt) + stelleHtml(g.stellen) + '</li>').join('') + '</ul>');
   if (fb.textsorte.length) h += card('Check: Textsorte', fb.textsorte.map(t => '<div class="sc-check"><span class="sc-badge sc-b-' + t.status + '">' + MERKMAL_LABEL[t.status] + '</span><span class="t">' + E(t.merkmal) + '</span>' + (t.begruendung ? '<div class="d">' + E(t.begruendung) + '</div>' : '') + '</div>').join(''));
   if (fb.verbessern.length) {
