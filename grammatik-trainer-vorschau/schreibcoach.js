@@ -326,7 +326,7 @@ const st = {
   fb: null, fbReal: false, meta: null, cmp: null, hadRs: false, fbModus: 'kurz',
   loading: false, err: '', expl: {}, explBusy: {}, explN: 0, items: [], ctx: null, prev: null,
   key: '', modelKurz: 'mistral-small-2603', modelAusf: 'mistral-small-2603', testmode: true,
-  photo: '', photoMethod: 'ocr', modelFoto: 'mistral-small-2603', photoBusy: false, fromPhoto: false, photoOrig: '', photoOk: false, photoDemo: false
+  photo: '', photoPdf: '', photoMethod: 'ocr', modelFoto: 'mistral-small-2603', photoBusy: false, fromPhoto: false, photoOrig: '', photoOk: false, photoDemo: false
 };
 try { st.key = localStorage.getItem('tfd_key') || ''; } catch (e) {}
 
@@ -465,10 +465,10 @@ function screen() {
     '<div class="muted" style="margin-top:.4rem">' + (st.fokus.length ? 'Nur die gewählten Bereiche werden geprüft.' : 'Allgemein: Feedback zu allen Bereichen. Tippe einen Bereich an, um selbst auszuwählen.') + '</div></div>';
 
   h += '<div class="card"><h3 style="margin-top:0">2. Dein Text</h3>' +
-    '<div class="sc-photo"><button type="button" class="btn sm" data-a="sc-photo">📷 Handschrift fotografieren / Bild wählen</button>' +
-    '<input type="file" id="sc-file" accept="image/*" style="display:none">' +
-    (st.photo ? '<img src="' + st.photo + '" alt="Foto des handgeschriebenen Textes">' +
-      (st.key ? '<label class="sc-l" for="sc-pm">Abschrift erstellen mit</label><select id="sc-pm"><option value="ocr"' + (st.photoMethod === 'ocr' ? ' selected' : '') + '>Mistral OCR (mistral-ocr-latest)</option><option value="chat"' + (st.photoMethod === 'chat' ? ' selected' : '') + '>Chat-Modell mit Bild</option></select>' : '<div class="muted">Ohne Key zeigt die Vorschau eine Beispiel-Abschrift.</div>') +
+    '<div class="sc-photo"><button type="button" class="btn sm" data-a="sc-photo">📷 Handschrift fotografieren / Bild oder PDF wählen</button>' +
+    '<input type="file" id="sc-file" accept="image/*,application/pdf" style="display:none">' +
+    (st.photo ? (st.photoPdf ? '<div style="margin:.5rem 0">📄 ' + E(st.photoPdf) + ' (wird automatisch mit OCR gelesen)</div>' : '<img src="' + st.photo + '" alt="Foto des handgeschriebenen Textes">') +
+      (st.key && !st.photoPdf ? '<label class="sc-l" for="sc-pm">Abschrift erstellen mit</label><select id="sc-pm"><option value="ocr"' + (st.photoMethod === 'ocr' ? ' selected' : '') + '>Mistral OCR (mistral-ocr-latest)</option><option value="chat"' + (st.photoMethod === 'chat' ? ' selected' : '') + '>Chat-Modell mit Bild</option></select>' : '<div class="muted">Ohne Key zeigt die Vorschau eine Beispiel-Abschrift.</div>') +
       '<div class="sc-row"><span class="muted">' + Math.round(st.photo.length * 0.75 / 1024) + ' KB</span><button type="button" class="btn primary" data-a="sc-transcribe"' + (st.photoBusy ? ' disabled' : '') + '>' + (st.photoBusy ? 'Einen Moment …' : 'Abschrift erstellen') + '</button></div>' : '') +
     (st.fromPhoto ? '<div class="sc-hint"><b>Abschrift prüfen:</b> Vergleiche mit dem Foto. Korrigiere nur Stellen, die die KI falsch <i>gelesen</i> hat. Deine eigenen Rechtschreibfehler lässt du stehen, sonst kann ich sie nicht finden. <span class="muted">[?] = nicht lesbar.</span>' +
       (st.photoDemo ? '<div class="muted" style="margin-top:.3rem">Vorschau: Das ist eine Beispiel-Abschrift, nicht dein Foto.</div>' : '') +
@@ -597,8 +597,8 @@ async function transcribe() {
       text = BEISPIEL.text; st.photoDemo = true;
     } else {
       st.photoDemo = false;
-      if (st.photoMethod === 'ocr') {
-        const d = await postJson('https://api.mistral.ai/v1/ocr', st.key, { model: 'mistral-ocr-latest', document: { type: 'image_url', image_url: st.photo } });
+      if (st.photoPdf || st.photoMethod === 'ocr') {
+        const d = await postJson('https://api.mistral.ai/v1/ocr', st.key, { model: 'mistral-ocr-latest', document: st.photoPdf ? { type: 'document_url', document_url: st.photo } : { type: 'image_url', image_url: st.photo } });
         text = cleanOcr((d.pages || []).map(p => p.markdown).join('\n\n'));
       } else {
         const d = await postJson(API_URL, st.key, { model: st.modelFoto, temperature: 0, max_tokens: 1500, messages: [
@@ -690,7 +690,7 @@ function click(a, b, v) {
       render(); break;
     }
     case 'sc-example': st.text = BEISPIEL.text; st.sorte = BEISPIEL.sorte; st.prev = null; st.fromPhoto = false; st.photoOk = false; resetResult(); render(); break;
-    case 'sc-clear': st.text = ''; st.prev = null; st.fromPhoto = false; st.photoOk = false; st.photo = ''; resetResult(); render(); break;
+    case 'sc-clear': st.text = ''; st.prev = null; st.fromPhoto = false; st.photoOk = false; st.photo = ''; st.photoPdf = ''; resetResult(); render(); break;
     case 'sc-photo': { const f = document.getElementById('sc-file'); if (f) f.click(); break; }
     case 'sc-transcribe': transcribe(); break;
     case 'sc-go': go(); break;
@@ -717,7 +717,13 @@ document.addEventListener('change', e => {
   else if (t.id === 'sc-file') {
     const f = t.files && t.files[0];
     if (!f) return;
-    loadPhoto(f).then(d => { st.photo = d; st.err = ''; render(); }).catch(err => { st.err = err.message; render(); });
+    if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
+      if (f.size > 6 * 1024 * 1024) { st.err = 'Die PDF ist zu gross (höchstens 6 MB, am besten 1–2 Seiten).'; render(); return; }
+      const fr = new FileReader();
+      fr.onload = () => { st.photo = String(fr.result).replace(/^data:[^;]*;/, 'data:application/pdf;'); st.photoPdf = f.name; st.err = ''; render(); };
+      fr.onerror = () => { st.err = 'Die PDF konnte nicht gelesen werden.'; render(); };
+      fr.readAsDataURL(f);
+    } else loadPhoto(f).then(d => { st.photo = d; st.photoPdf = ''; st.err = ''; render(); }).catch(err => { st.err = err.message; render(); });
   }
 });
 

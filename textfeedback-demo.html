@@ -105,11 +105,11 @@
     <h2>2. Text</h2>
     <div class="photo">
       <div class="row">
-        <button class="btn sec" id="photoBtn" type="button">📷 Handschrift fotografieren / Bild wählen</button>
-        <input type="file" id="photoFile" accept="image/*" class="hidden2">
+        <button class="btn sec" id="photoBtn" type="button">📷 Handschrift fotografieren / Bild oder PDF wählen</button>
+        <input type="file" id="photoFile" accept="image/*,application/pdf" class="hidden2">
       </div>
       <div id="photoBox" class="hidden2">
-        <img id="photoImg" alt="Foto des handgeschriebenen Textes">
+        <img id="photoImg" alt="Foto des handgeschriebenen Textes"><div id="pdfName" class="hidden2" style="margin:8px 0"></div>
         <label class="lbl" for="photoMethod">Abschrift erstellen mit</label>
         <select id="photoMethod">
           <option value="ocr">Mistral OCR (mistral-ocr-latest)</option>
@@ -766,6 +766,7 @@ async function run() {
 }
 
 // ===== Handschrift-Foto =====
+let photoPdf = '';
 let photoData = '';      // verkleinertes JPEG als Data-URL
 let photoOrig = '';      // Abschrift der KI (unverändert)
 let fromPhoto = false;
@@ -808,12 +809,12 @@ async function transcribe() {
   const timeout = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('Zeitüberschreitung (90 s).')), 90000); });
   try {
     let text = '', raw = '', label = '';
-    if (method === 'ocr') {
+    if (method === 'ocr' || photoPdf) {
       label = 'mistral-ocr-latest';
       const res = await Promise.race([fetch('https://api.mistral.ai/v1/ocr', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
-        body: JSON.stringify({ model: 'mistral-ocr-latest', document: { type: 'image_url', image_url: photoData } })
+        body: JSON.stringify({ model: 'mistral-ocr-latest', document: photoPdf ? { type: 'document_url', document_url: photoData } : { type: 'image_url', image_url: photoData } })
       }), timeout]);
       if (!res.ok) throw new Error('Fehler ' + res.status + ': ' + (await res.text()).slice(0, 300));
       const data = await res.json();
@@ -873,8 +874,16 @@ function init() {
     const f = $('photoFile').files[0];
     if (!f) return;
     try {
-      photoData = await loadPhoto(f);
-      $('photoImg').src = photoData;
+      if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
+        if (f.size > 6 * 1024 * 1024) throw new Error('Die PDF ist zu gross (höchstens 6 MB, am besten 1–2 Seiten).');
+        photoData = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).replace(/^data:[^;]*;/, 'data:application/pdf;')); fr.onerror = () => rej(new Error('Die PDF konnte nicht gelesen werden.')); fr.readAsDataURL(f); });
+        photoPdf = f.name;
+        $('photoImg').style.display = 'none'; $('pdfName').textContent = '📄 ' + f.name + ' (wird automatisch mit OCR gelesen)'; $('pdfName').classList.remove('hidden2');
+      } else {
+        photoData = await loadPhoto(f); photoPdf = '';
+        $('photoImg').style.display = ''; $('pdfName').classList.add('hidden2');
+      }
+      $('photoImg').src = photoPdf ? '' : photoData;
       $('photoBox').classList.remove('hidden2');
       $('photoInfo').textContent = Math.round(photoData.length * 0.75 / 1024) + ' KB';
       setStatus('');
