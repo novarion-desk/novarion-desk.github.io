@@ -857,7 +857,7 @@ function screen() {
     '<span><button type="button" class="btn sm" data-a="sc-example">Beispieltext</button> <button type="button" class="btn sm" data-a="sc-clear">Leeren</button></span></div>' +
     '<div class="sc-row"><span class="muted">Bitte keine Namen oder persönlichen Angaben eingeben.</span>' +
     '<button type="button" class="btn primary" data-a="sc-go"' + (st.loading ? ' disabled' : '') + '>' + (st.loading ? 'Einen Moment …' : st.prev ? 'Nochmals prüfen' : 'Feedback holen') + '</button></div>' +
-    (st.err ? '<div class="sc-err">' + E(st.err) + '</div>' : '') + (st.err && st.rawDebug && st.key ? '<details><summary>Rohantwort (Test)</summary><pre style="white-space:pre-wrap;font-size:12px">' + E(st.rawDebug) + '</pre></details>' : '') + '</div>';
+    (st.err ? '<div class="sc-err">' + E(st.err) + '</div>' : '') + (st.err && st.rawDebug && st.key ? '<details open><summary>Rohantwort (Test)</summary><pre style="white-space:pre-wrap;font-size:12px">' + E(st.rawDebug) + '</pre></details>' : '') + '</div>';
 
   h += resultHtml();
 
@@ -1024,6 +1024,23 @@ async function transcribe() {
 
 function resetResult() { st.sel = null; st.rawDebug = ''; st.fb = null; st.cmp = null; st.expl = {}; st.explBusy = {}; st.explN = 0; st.err = ''; }
 
+/* Eine Teilanfrage: zuerst im JSON-Modus, bei unlesbarer Antwort einmal ohne JSON-Modus. */
+async function askPart(model, t, text, mo, bereiche, usage) {
+  const msgs = buildMessages(S.niv, st.jahr, st.sorte, text, mo, bereiche, t.p);
+  const tryOnce = async (json) => {
+    const r = await callMistral(st.key, model, msgs, { json: json, maxTokens: t.tok, temp: t.temp == null ? 0.1 : t.temp });
+    if (usage && r.usage) { usage.prompt_tokens += r.usage.prompt_tokens || 0; usage.completion_tokens += r.usage.completion_tokens || 0; }
+    try { return { obj: parseModelJson(r.content), r: r }; } catch (e) { return { err: e, r: r }; }
+  };
+  const a = await tryOnce(true);
+  if (a.obj) return a.obj;
+  const b = await tryOnce(false);
+  if (b.obj) return b.obj;
+  const raw = String(b.r.content || a.r.content || '');
+  st.rawDebug = 'Teil: ' + (t.name || t.p) + ' · Ende 1. Versuch: ' + (a.r.finish || '?') + ' (' + String(a.r.content || '').length + ' Zeichen) · Ende 2. Versuch: ' + (b.r.finish || '?') + ' (' + String(b.r.content || '').length + ' Zeichen)\n\nANFANG 1. Versuch:\n' + String(a.r.content || '').slice(0, 500) + '\n\nENDE 1. Versuch:\n' + String(a.r.content || '').slice(-400) + '\n\nANFANG 2. Versuch:\n' + raw.slice(0, 500) + '\n\nENDE 2. Versuch:\n' + raw.slice(-400);
+  throw new Error('Die Antwort war kein gültiges JSON (Teil «' + (t.name || t.p) + '», Ende: ' + (b.r.finish || '?') + ', auch nach 2. Versuch). Die Rohantwort steht unten.');
+}
+
 async function go() {
   const text = (st.text || '').trim();
   const w = countWords(text);
@@ -1044,24 +1061,21 @@ async function go() {
     } else {
       try { localStorage.setItem('tfd_key', st.key); } catch (e) {}
       const model = mo === 'kurz' ? st.modelKurz : st.modelAusf;
-      let parsed, usage, teilFehler = [];
+      let parsed, teilFehler = [];
+      const usage = { prompt_tokens: 0, completion_tokens: 0 };
       if (mo === 'kurz') {
-        const r = await callMistral(st.key, model, buildMessages(S.niv, st.jahr, st.sorte, text, mo, bereiche), { json: true, maxTokens: 1200 });
-        try { parsed = parseModelJson(r.content); } catch (e) { st.rawDebug = String(r.content || '').slice(0, 1500); throw new Error('Die Antwort war kein gültiges JSON (Ende: ' + (r.finish || '?') + '). Bitte nochmals versuchen.'); }
-        usage = r.usage;
+        parsed = await askPart(model, { p: undefined, tok: 1200, name: 'Kurz', temp: 0.2 }, text, mo, bereiche, usage);
       } else {
         // Ausführlich: drei Anfragen gleichzeitig (Übriges, Rechtschreibung, Grammatik/Zeichen/Zeit)
-        const teile = [{ p: 'rest', tok: 5000, name: 'Inhalt, Satzbau, Wortwahl und Stil' }];
+        const teile = [{ p: 'rest', tok: 5000, name: 'Inhalt, Satzbau, Wortwahl und Stil', temp: 0.2 }];
         if (hadRs) teile.push({ p: 'rs', tok: 3000, name: 'Rechtschreibung' });
         if (bereiche.indexOf('grammatik') !== -1) teile.push({ p: 'gr', tok: 4000, name: 'Grammatik, Zeichensetzung und Zeitform' });
-        const res = await Promise.all(teile.map((t, i) => sleep(i * 350).then(() => callMistral(st.key, model, buildMessages(S.niv, st.jahr, st.sorte, text, mo, bereiche, t.p), { json: true, maxTokens: t.tok, temp: t.p === 'rest' ? 0.2 : 0.1 }))
-          .then(r => ({ t: t, r: r })).catch(e => ({ t: t, err: e }))));
-        const js = {}; usage = { prompt_tokens: 0, completion_tokens: 0 };
+        const res = await Promise.all(teile.map((t, i) => sleep(i * 350).then(() => askPart(model, t, text, mo, bereiche, usage))
+          .then(o => ({ t: t, o: o })).catch(e => ({ t: t, err: e }))));
+        const js = {};
         res.forEach(x => {
-          if (x.err) { if (x.t.p === 'rest') throw x.err; teilFehler.push(x.t.name); st.rawDebug = String(x.err.message || x.err); return; }
-          usage.prompt_tokens += (x.r.usage && x.r.usage.prompt_tokens) || 0; usage.completion_tokens += (x.r.usage && x.r.usage.completion_tokens) || 0;
-          try { js[x.t.p] = parseModelJson(x.r.content); }
-          catch (e) { st.rawDebug = String(x.r.content || '').slice(0, 1500); if (x.t.p === 'rest') throw new Error('Die Antwort war kein gültiges JSON (Ende: ' + (x.r.finish || '?') + '). Bitte nochmals versuchen.'); teilFehler.push(x.t.name); }
+          if (x.err) { if (x.t.p === 'rest') throw x.err; teilFehler.push(x.t.name); return; }
+          js[x.t.p] = x.o;
         });
         parsed = js.rest || {};
         if (js.rs) parsed.rechtschreibung = js.rs.rechtschreibung;
