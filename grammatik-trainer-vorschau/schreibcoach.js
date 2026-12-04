@@ -923,7 +923,7 @@ function screen() {
   h += resultHtml();
 
   h += '<details class="card" id="sc-testd"' + (st.testOpen ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">Test mit echter KI (nur Vorschau)</summary>' +
-    '<p class="muted">Stand des Schreibcoach-Codes: 20261204b (Textabschnitte, Kontext-Markierung, Modell-Vergleich, Limit 650 Wörter zum Testen)</p>' +
+    '<p class="muted">Stand des Schreibcoach-Codes: 20261204c (Textabschnitte, Kontext-Markierung, Modell-Vergleich, Bericht Wandertag)</p>' +
     '<p class="muted">Ohne Key zeigt die Vorschau ein Beispiel-Feedback. Mit deinem Mistral-Key geht die Anfrage direkt von diesem Gerät an Mistral. Der Key bleibt nur in diesem Browser.</p>' +
     '<label class="sc-l" for="sc-key">Mistral-API-Key</label><input type="password" id="sc-key" autocomplete="off" value="' + E(st.key) + '" placeholder="Key einfügen">' +
     '<label class="sc-l" for="sc-mk">Modell für «Kurz» und «Erkläre mir das»</label><input type="text" id="sc-mk" value="' + E(st.modelKurz) + '">' +
@@ -931,8 +931,8 @@ function screen() {
     '<label class="sc-l" for="sc-mf">Modell für Foto, Methode «Chat-Modell»</label><input type="text" id="sc-mf" value="' + E(st.modelFoto) + '">' +
     '<div class="sc-row"><label class="muted"><input type="checkbox" id="sc-tm"' + (st.testmode ? ' checked' : '') + '> Tokens und Kosten anzeigen</label></div>' +
     '<h4 style="margin:1.2rem 0 .3rem">Modell-Vergleich</h4>' +
-    '<p class="muted">Prüft einen festen Testtext (' + benchN().words + ' Wörter, ' + benchN().total + ' eingebaute Fehler, ' + benchN().traps + ' korrekte Fallen) mit jedem Modell und zählt: gefunden, richtig eingeordnet, falsch markiert. Der lange Text ist länger als die im Test erlaubten ' + MAX_WOERTER + ' Wörter und dient nur als Belastungstest.</p>' +
-    '<label class="sc-l" for="sc-bsel">Testtext</label><select id="sc-bsel"><option value="kurz"' + (st.benchSel !== 'lang' ? ' selected' : '') + '>Kurz (ca. 280 Wörter, 26 Fehler)</option><option value="lang"' + (st.benchSel === 'lang' ? ' selected' : '') + '>Lang (ca. 750 Wörter, 52 Fehler)</option></select>' +
+    '<p class="muted">Prüft einen festen Testtext (' + benchN().words + ' Wörter, ' + benchN().total + ' eingebaute Fehler, ' + benchN().traps + ' korrekte Fallen) mit jedem Modell und zählt: gefunden, richtig eingeordnet, falsch markiert. Die langen Texte dienen als Belastungstest.</p>' +
+    '<label class="sc-l" for="sc-bsel">Testtext</label><select id="sc-bsel"><option value="kurz"' + (st.benchSel === 'kurz' ? ' selected' : '') + '>Kurz (ca. 280 Wörter, 26 Fehler)</option><option value="lang"' + (st.benchSel === 'lang' ? ' selected' : '') + '>Lang (ca. 750 Wörter, 52 Fehler)</option><option value="wander"' + (st.benchSel === 'wander' ? ' selected' : '') + '>Bericht Wandertag (ca. 550 Wörter, 53 Fehler)</option></select>' +
     '<label class="sc-l" for="sc-bm">Modelle (mit Komma getrennt)</label><input type="text" id="sc-bm" value="' + E(st.benchModels) + '">' +
     '<div class="sc-row"><button type="button" class="btn primary" data-a="sc-bench"' + (st.bench && st.bench.running ? ' disabled' : '') + '>' + (st.bench && st.bench.running ? 'Läuft …' : 'Vergleich starten') + '</button> <button type="button" class="btn sm" data-a="sc-benchtext">Testtext ins Textfeld setzen</button></div>' + benchHtml() + '</details>';
   h += '</div>';
@@ -1118,8 +1118,16 @@ const BENCH_LANG = BENCH_KURZ + '\n\n' + [
   'Meiner Meinung nach ist ein vollständiges Verbot nicht sinnvoll. Wenn Jugendliche früh [[lernen|lernen,|komma]] wie man sich schützt, sind die Risiken kleiner. Statt ständig zu scrollen, kann man auch mit dem {{Velo}} ins Grüne fahren oder sich mit Freunden treffen. Wichtig ist, dass man sein [[Smartfon|Smartphone|schreibung]] auch einmal ausschaltet und die Welt um sich herum bewusst wahrnimmt. So bleibt die Technik ein Werkzeug und wird nicht zum Ersatz für echte Begegnungen.'
 ].join('\n\n');
 const BENCH_TYP = { schreibung: 'R', gross_klein: 'R', dass: 'R', verbform: 'Gr', fall: 'Gr', zeit: 'T', komma: 'Z' };
+const BENCH_WANDER = [
+  'Letzten Donnerstag hatten wir mit der ganzen Klasse einen Wandertag auf den Uetliberg. Wir trafen uns um 8 Uhr am Bahnhof, aber zwei Schüler [[kammen|kamen|schreibung]] zu spät, deshalb verpassten wir den ersten Zug. Als wir endlich oben [[ankammen|ankamen|schreibung]], regnete es in Strömen. Unser Lehrer sagte, [[das|dass|dass]] wir [[trozdem|trotzdem|schreibung]] laufen müssen. Ich hatte keine Regenjacke dabei und wurde nass bis auf die Haut. Meine Freundin Lea gab mir ihren Schirm, [[den|denn|schreibung]] sie ist immer gut vorbereitet. Nach einer Stunde machten wir Pause und assen unsere {{Sandwiches}}. Dann kam plötzlich die Sonne raus und alle waren [[Glücklich|glücklich|gross_klein]].',
+  'Ich machte ein paar Fotos von der Aussicht, [[den|denn|schreibung]] man konnte bis zu den Alpen sehen. Mein Kollege Noah hat sein Lunch vergessen, deshalb teilte ich mein Brot mit [[im|ihm|fall]]. Der Lehrer stellte die Kamera auf einen Stein und [[rennte|rannte|verbform]] schnell zu uns. Leider [[viel|fiel|schreibung]] die Kamera um, bevor das Foto fertig war. Am Nachmittag spielten wir {{Fussball}} mit [[dem Kinder|den Kindern|fall]] aus der {{andern}} Klasse. Ich schoss zwei Tore und [[fühle|fühlte|zeit]] mich wie ein Held. Zum Glück verletzte sich niemand ernsthaft, nur Lea hat sich [[den Knie|das Knie|fall]] aufgeschürft. Sie bekam ein Pflaster, [[den|denn|schreibung]] die Wunde blutete stark.',
+  'Auf dem Heimweg [[sind|waren|zeit]] wir [[müde|müde,|komma]] aber zufrieden. Ich [[finde|finde,|komma]] es war ein toller Tag und ich möchte {{das}} gerne wiederholen. Am nächsten Tag erzählte ich meiner Mutter [[alles|alles,|komma]] was passiert war. Sie sagte, [[das|dass|dass]] sie früher auch solche Ausflüge gemacht hat. Mein Vater wollte [[wissen|wissen,|komma]] ob wir etwas gelernt haben. Ich antwortete, [[das|dass|dass]] ich viel über die Natur gelernt habe, zum [[Beispiel|Beispiel,|komma]] wie man Pilze erkennt.',
+  'Insgesamt war der Wandertag eine gute [[Abwächslung|Abwechslung|schreibung]] zum Schulalltag. Viele Schüler sagen, [[das|dass|dass]] sie lieber draussen lernen als im Klassenzimmer. Ich bin nicht sicher, weil man draussen schneller [[abgelent|abgelenkt|schreibung]] ist. Trotzdem finde [[ich|ich,|komma]] [[das|dass|dass]] solche Tage wichtig sind. Die Lehrer [[sollte|sollten|verbform]] öfter solche Ausflüge organisieren. Ein Problem war die Organisation am Morgen, wir mussten lange [[warten|warten,|komma]] bis alle da waren. Mehrere Mitschüler waren genervt und fingen an zu schimpfen. Ich fand {{das}} [[übertrieben|übertrieben,|komma]] [[den|denn|schreibung]] schliesslich kann jedem mal ein Fehler passieren. Der Lehrer [[endschuldigte|entschuldigte|schreibung]] sich und gab uns eine {{Glace}} aus.',
+  '[[Einige Schüler hat|Einige Schüler haben|verbform]] zu wenig getrunken und bekam Kopfschmerzen. Der Lehrer gab jedem [[ein Becher|einen Becher|fall]] Wasser. Nach dem Essen räumten wir den Müll weg und [[lies|liessen|verbform]] den Platz sauber zurück. Gegen Mittag wurde es heiss, und wir [[ziehen|zogen|zeit]] unsere Jacken aus. Dann [[kommt|kam|zeit]] ein Hund angerannt und stahl Noahs Brot.',
+  'Zusammenfassend kann ich [[sagen|sagen,|komma]] [[das|dass|dass]] der Tag ein voller Erfolg war. Am meisten freue ich mich auf die nächste Wanderung im Frühling, [[den|denn|schreibung]] dann blühen die Blumen. Ich nehme meine neue Jacke mit, die ich [[leztes|letztes|schreibung]] Wochenende gekauft habe. Ich schickte das Foto meiner Grossmutter, die in Italien [[wohnd|wohnt|schreibung]]. [[Dan|Dann|schreibung]] telefonierten wir eine halbe Stunde. Das fand ich sehr [[intresant|interessant|schreibung]]. Sie ist [[überhaubt|überhaupt|schreibung]] eine tolle Erzählerin. Sie erzählt so [[spannent|spannend|schreibung]], dass man [[vergisst|vergisst,|komma]] wie spät es ist. [[Wen|Wenn|schreibung]] ich später auch so gut erzählen kann, wäre ich stolz. Meine Schwester musste {{Zuhause}} bleiben, weil sie fürs Gymnasium lernt. Ich habe ihr [[nähmlich|nämlich|schreibung]] einen Stein vom Gipfel mitgebracht. Sie hat sich sehr gefreut und mir [[ein kleiner Kuss|einen kleinen Kuss|fall]] gegeben. Ich werde den Tag nie vergessen und freue mich schon auf das nächste [[mal|Mal|gross_klein]]. Ich habe auch mein Handy [[verlohren|verloren|schreibung]], zum Glück hat es ein Kollege gefunden. Meine Eltern waren [[Stolz|stolz|gross_klein]] auf mich.'
+].join('\n\n');
 function benchParse(sel) {
-  const BENCH_MARKUP = sel === 'lang' ? BENCH_LANG : BENCH_KURZ;
+  const BENCH_MARKUP = sel === 'wander' ? BENCH_WANDER : sel === 'lang' ? BENCH_LANG : BENCH_KURZ;
   let text = '', pos = 0; const gold = [], traps = [];
   const re = /\[\[([^|\]]*)\|([^|\]]*)\|(\w+)\]\]|\{\{([^}]*)\}\}/g; let m;
   while ((m = re.exec(BENCH_MARKUP))) {
@@ -1318,7 +1326,7 @@ function click(a, b, v) {
     case 'sc-transcribe': transcribe(); break;
     case 'sc-go': go(); break;
     case 'sc-bench': runBench(); break;
-    case 'sc-benchtext': { const B = benchParse(st.benchSel); st.text = B.text; st.sorte = 'eroerterung_dialektisch'; st.prev = null; st.fromPhoto = false; st.photoOk = false; resetResult(); render(); break; }
+    case 'sc-benchtext': { const B = benchParse(st.benchSel); st.text = B.text; st.sorte = st.benchSel === 'wander' ? 'bericht' : 'eroerterung_dialektisch'; st.prev = null; st.fromPhoto = false; st.photoOk = false; resetResult(); render(); break; }
     case 'sc-explain': explain(Number(v)); break;
   }
 }
@@ -1337,7 +1345,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   const t = e.target;
   if (!t || !t.id) return;
-  if (t.id === 'sc-bsel') { st.benchSel = t.value; if (t.value === 'lang') st.benchModels = 'mistral-small-2603, mistral-medium-latest'; st.bench = null; render(); }
+  if (t.id === 'sc-bsel') { st.benchSel = t.value; if (t.value === 'lang') st.benchModels = 'mistral-small-2603, mistral-medium-latest'; if (t.value === 'wander') st.benchModels = 'mistral-small-2603, mistral-medium-latest, mistral-large-latest'; st.bench = null; render(); }
   else if (t.id === 'sc-sorte') { st.sorte = t.value; resetResult(); render(); }
   else if (t.id === 'sc-tm') { st.testmode = t.checked; render(); }
   else if (t.id === 'sc-ok') st.photoOk = t.checked;
