@@ -604,6 +604,8 @@ const S = { get niv() { return window.GTB.S.niv; } };
 function render() { window.GTB.render(); }
 const E = x => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const API_URL = 'https://api.mistral.ai/v1/chat/completions';
+/* In der Vorschau (Pfad enthält «vorschau») gibt es den Testbereich, in der echten App nicht und es wird nie ein eigener Key benutzt. */
+const LIVE = !/vorschau/i.test(location.pathname);
 const KI_TEXT_URL = 'https://tc-ki-proxy.novarian-desk.workers.dev/text';
 function kiDevice() { try { let d = localStorage.getItem('gt-dev'); if (!d) { d = (window.crypto && crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()); localStorage.setItem('gt-dev', d); } return d; } catch (e) { return 'x'; } }
 /* Ohne eigenen Key läuft alles über den Worker (Key bleibt auf dem Server, Limits dort). */
@@ -628,7 +630,7 @@ const st = {
   bench: null, benchMethode: 'korr', benchSel: 'kurz', benchModels: 'mistral-small-2603, mistral-medium-latest, mistral-large-latest', key: '', modelKurz: 'mistral-small-2603', modelAusf: 'mistral-medium-latest', testmode: true,
   fbText: '', fbNiv: '', marks: [], hide: {}, photo: '', photoPdf: '', photoMethod: 'ocr', modelFoto: 'mistral-small-2603', photoBusy: false, fromPhoto: false, photoOrig: '', photoOk: false, photoDemo: false
 };
-try { st.key = localStorage.getItem('tfd_key') || ''; } catch (e) {}
+if (!LIVE) { try { st.key = localStorage.getItem('tfd_key') || ''; } catch (e) {} }
 
 function curModus() { return st.modus || NIVEAUS[S.niv].modus; }
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
@@ -923,8 +925,8 @@ function screen() {
     '<div class="muted" style="margin-top:.4rem">' + (st.fokus.length ? 'Nur die gewählten Bereiche werden geprüft.' : 'Allgemein: Feedback zu allen Bereichen. Tippe einen Bereich an, um selbst auszuwählen.') + '</div></div>';
 
   h += '<div class="card"><h3 style="margin-top:0">2. Dein Text</h3>' +
-    '<div class="sc-photo"><button type="button" class="btn sm" data-a="sc-photo">📷 Handschrift fotografieren / Bild oder PDF wählen</button>' +
-    '<input type="file" id="sc-file" accept="image/*,application/pdf" style="display:none">' +
+    '<div class="sc-photo"><button type="button" class="btn sm" data-a="sc-photo">📷 Handschrift fotografieren / Bild wählen</button>' +
+    '<input type="file" id="sc-file" accept="' + (LIVE ? 'image/*' : 'image/*,application/pdf') + '" style="display:none">' +
     (st.photo ? (st.photoPdf ? '<div style="margin:.5rem 0">📄 ' + E(st.photoPdf) + ' (wird automatisch mit OCR gelesen)</div>' : '<img src="' + st.photo + '" alt="Foto des handgeschriebenen Textes">') +
       (st.key && !st.photoPdf ? '<label class="sc-l" for="sc-pm">Abschrift erstellen mit</label><select id="sc-pm"><option value="ocr"' + (st.photoMethod === 'ocr' ? ' selected' : '') + '>Mistral OCR (mistral-ocr-latest)</option><option value="chat"' + (st.photoMethod === 'chat' ? ' selected' : '') + '>Chat-Modell mit Bild</option></select>' : '<div class="muted">Ohne Key zeigt die Vorschau eine Beispiel-Abschrift.</div>') +
       '<div class="sc-row"><span class="muted">' + Math.round(st.photo.length * 0.75 / 1024) + ' KB</span><button type="button" class="btn primary" data-a="sc-transcribe"' + (st.photoBusy ? ' disabled' : '') + '>' + (st.photoBusy ? 'Einen Moment …' : 'Abschrift erstellen') + '</button></div>' : '') +
@@ -941,7 +943,7 @@ function screen() {
 
   h += resultHtml();
 
-  h += '<details class="card" id="sc-testd"' + (st.testOpen ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">Test mit echter KI (nur Vorschau)</summary>' +
+  if (!LIVE) h += '<details class="card" id="sc-testd"' + (st.testOpen ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">Test mit echter KI (nur Vorschau)</summary>' +
     (typeof st.remaining === 'number' && !st.key ? '<p class="muted">Noch ' + st.remaining + ' Texte heute.</p>' : '') +
     '<p class="muted">Stand des Schreibcoach-Codes: 20261204n (Worker-Anbindung: ohne Key über tc-ki-proxy)</p>' +
     '<p class="muted">Ohne Key läuft die Anfrage über den Worker (Limit pro Gerät und Tag). Mit deinem Mistral-Key geht sie direkt von diesem Gerät an Mistral. Der Key bleibt nur in diesem Browser.</p>' +

@@ -15,7 +15,7 @@ Jede App hat zusätzlich eine eigene Datei (z. B. `ARBEITSWEISE.md` im Repo `gra
 
 | Repo | App | Hinweis |
 |---|---|---|
-| `grammatik-trainer` | Grammatik Trainer | Auf der Website als Demo im Schüler-Modus («Beta») |
+| `grammatik-trainer` | Grammatik Trainer | Auf der Website als Demo im Schüler-Modus («Beta»); mit Schreibcoach (KI-Textfeedback über Worker `tc-ki-proxy`, Endpunkt `/text`) |
 | `sek-planer` | Sek Planer | Wochenplanung, «Invite only», nicht für Schüler |
 | `sek-zufall` | Zufallsgenerator | Login nur für Lehrpersonen, Demo-Klasse ohne Speichern |
 | `notentrainer` | Notentrainer | Notenlesen Violin- und Bassschlüssel |
