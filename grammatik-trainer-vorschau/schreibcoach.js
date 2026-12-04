@@ -379,7 +379,7 @@ function cleanFeedback(fb, text, niveau, modus, bereiche) {
     if (!f || !String(text).includes(f) || istScheinfehler(f, ri, str(r && r.regel), text) || dassArtikel(c, f) || (!c && /^(das|dass)$/i.test(f)) || seen.has(key)) { out.verworfen++; return; }
     seen.add(key);
     const it = { falsch: f, richtig: ri, regel: str(r.regel), sicher: istSicher(r), ctx: c, art: art };
-    it.alle = (art === 'schreibung' || art === '') && !/^(das|dass)$/i.test(f) && f.toLowerCase() !== ri.toLowerCase();
+    it.alle = !(r && r.exakt) && (art === 'schreibung' || art === '') && !/^(das|dass)$/i.test(f) && f.toLowerCase() !== ri.toLowerCase();
     if (!L.kurz && has('grammatik') && /^(verb|fall|zeit)/.test(art)) moved.push({ typ: art.indexOf('zeit') === 0 ? 'T' : 'Gr', stelle: f, korrektur: ri, hinweis: it.regel, sicher: it.sicher, kontext: c });
     else out.rechtschreibung.push(it);
   });
@@ -923,7 +923,7 @@ function screen() {
   h += resultHtml();
 
   h += '<details class="card" id="sc-testd"' + (st.testOpen ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">Test mit echter KI (nur Vorschau)</summary>' +
-    '<p class="muted">Stand des Schreibcoach-Codes: 20261204e (Modell-Vergleich mit neuer Methode Korrekturtext + Vergleich, Listen-Limit im Test aufgehoben)</p>' +
+    '<p class="muted">Stand des Schreibcoach-Codes: 20261204f (Korrekturtext + Vergleich: Kommas getrennt, Einzelmarkierung)</p>' +
     '<p class="muted">Ohne Key zeigt die Vorschau ein Beispiel-Feedback. Mit deinem Mistral-Key geht die Anfrage direkt von diesem Gerät an Mistral. Der Key bleibt nur in diesem Browser.</p>' +
     '<label class="sc-l" for="sc-key">Mistral-API-Key</label><input type="password" id="sc-key" autocomplete="off" value="' + E(st.key) + '" placeholder="Key einfügen">' +
     '<label class="sc-l" for="sc-mk">Modell für «Kurz» und «Erkläre mir das»</label><input type="text" id="sc-mk" value="' + E(st.modelKurz) + '">' +
@@ -933,7 +933,7 @@ function screen() {
     '<h4 style="margin:1.2rem 0 .3rem">Modell-Vergleich</h4>' +
     '<p class="muted">Prüft einen festen Testtext (' + benchN().words + ' Wörter, ' + benchN().total + ' eingebaute Fehler, ' + benchN().traps + ' korrekte Fallen) mit jedem Modell und zählt: gefunden, richtig eingeordnet, falsch markiert. Die langen Texte dienen als Belastungstest.</p>' +
     '<label class="sc-l" for="sc-bmeth">Methode</label><select id="sc-bmeth"><option value="korr"' + (st.benchMethode !== 'liste' ? ' selected' : '') + '>Korrekturtext + Vergleich (neu)</option><option value="liste"' + (st.benchMethode === 'liste' ? ' selected' : '') + '>Fehlerliste (bisher)</option></select>' +
-    '<label class="sc-l" for="sc-bsel">Testtext</label><select id="sc-bsel"><option value="kurz"' + (st.benchSel === 'kurz' ? ' selected' : '') + '>Kurz (ca. 280 Wörter, 26 Fehler)</option><option value="lang"' + (st.benchSel === 'lang' ? ' selected' : '') + '>Lang (ca. 750 Wörter, 52 Fehler)</option><option value="wander"' + (st.benchSel === 'wander' ? ' selected' : '') + '>Bericht Wandertag (ca. 550 Wörter, 53 Fehler)</option></select>' +
+    '<label class="sc-l" for="sc-bsel">Testtext</label><select id="sc-bsel"><option value="kurz"' + (st.benchSel === 'kurz' ? ' selected' : '') + '>Kurz (ca. 280 Wörter, 26 Fehler)</option><option value="lang"' + (st.benchSel === 'lang' ? ' selected' : '') + '>Lang (ca. 750 Wörter, 52 Fehler)</option><option value="wander"' + (st.benchSel === 'wander' ? ' selected' : '') + '>Bericht Wandertag (ca. 550 Wörter, 54 Fehler)</option></select>' +
     '<label class="sc-l" for="sc-bm">Modelle (mit Komma getrennt)</label><input type="text" id="sc-bm" value="' + E(st.benchModels) + '">' +
     '<div class="sc-row"><button type="button" class="btn primary" data-a="sc-bench"' + (st.bench && st.bench.running ? ' disabled' : '') + '>' + (st.bench && st.bench.running ? 'Läuft …' : 'Vergleich starten') + '</button> <button type="button" class="btn sm" data-a="sc-benchtext">Testtext ins Textfeld setzen</button></div>' + benchHtml() + '</details>';
   h += '</div>';
@@ -1125,7 +1125,7 @@ const BENCH_WANDER = [
   'Auf dem Heimweg [[sind|waren|zeit]] wir [[müde|müde,|komma]] aber zufrieden. Ich [[finde|finde,|komma]] es war ein toller Tag und ich möchte {{das}} gerne wiederholen. Am nächsten Tag erzählte ich meiner Mutter [[alles|alles,|komma]] was passiert war. Sie sagte, [[das|dass|dass]] sie früher auch solche Ausflüge gemacht hat. Mein Vater wollte [[wissen|wissen,|komma]] ob wir etwas gelernt haben. Ich antwortete, [[das|dass|dass]] ich viel über die Natur gelernt habe, zum [[Beispiel|Beispiel,|komma]] wie man Pilze erkennt.',
   'Insgesamt war der Wandertag eine gute [[Abwächslung|Abwechslung|schreibung]] zum Schulalltag. Viele Schüler sagen, [[das|dass|dass]] sie lieber draussen lernen als im Klassenzimmer. Ich bin nicht sicher, weil man draussen schneller [[abgelent|abgelenkt|schreibung]] ist. Trotzdem finde [[ich|ich,|komma]] [[das|dass|dass]] solche Tage wichtig sind. Die Lehrer [[sollte|sollten|verbform]] öfter solche Ausflüge organisieren. Ein Problem war die Organisation am Morgen, wir mussten lange [[warten|warten,|komma]] bis alle da waren. Mehrere Mitschüler waren genervt und fingen an zu schimpfen. Ich fand {{das}} [[übertrieben|übertrieben,|komma]] [[den|denn|schreibung]] schliesslich kann jedem mal ein Fehler passieren. Der Lehrer [[endschuldigte|entschuldigte|schreibung]] sich und gab uns eine {{Glace}} aus.',
   '[[Einige Schüler hat|Einige Schüler haben|verbform]] zu wenig getrunken und bekam Kopfschmerzen. Der Lehrer gab jedem [[ein Becher|einen Becher|fall]] Wasser. Nach dem Essen räumten wir den Müll weg und [[lies|liessen|verbform]] den Platz sauber zurück. Gegen Mittag wurde es heiss, und wir [[ziehen|zogen|zeit]] unsere Jacken aus. Dann [[kommt|kam|zeit]] ein Hund angerannt und stahl Noahs Brot.',
-  'Zusammenfassend kann ich [[sagen|sagen,|komma]] [[das|dass|dass]] der Tag ein voller Erfolg war. Am meisten freue ich mich auf die nächste Wanderung im Frühling, [[den|denn|schreibung]] dann blühen die Blumen. Ich nehme meine neue Jacke mit, die ich [[leztes|letztes|schreibung]] Wochenende gekauft habe. Ich schickte das Foto meiner Grossmutter, die in Italien [[wohnd|wohnt|schreibung]]. [[Dan|Dann|schreibung]] telefonierten wir eine halbe Stunde. Das fand ich sehr [[intresant|interessant|schreibung]]. Sie ist [[überhaubt|überhaupt|schreibung]] eine tolle Erzählerin. Sie erzählt so [[spannent|spannend|schreibung]], dass man [[vergisst|vergisst,|komma]] wie spät es ist. [[Wen|Wenn|schreibung]] ich später auch so gut erzählen kann, wäre ich stolz. Meine Schwester musste {{Zuhause}} bleiben, weil sie fürs Gymnasium lernt. Ich habe ihr [[nähmlich|nämlich|schreibung]] einen Stein vom Gipfel mitgebracht. Sie hat sich sehr gefreut und mir [[ein kleiner Kuss|einen kleinen Kuss|fall]] gegeben. Ich werde den Tag nie vergessen und freue mich schon auf das nächste [[mal|Mal|gross_klein]]. Ich habe auch mein Handy [[verlohren|verloren|schreibung]], zum Glück hat es ein Kollege gefunden. Meine Eltern waren [[Stolz|stolz|gross_klein]] auf mich.'
+  'Zusammenfassend kann ich [[sagen|sagen,|komma]] [[das|dass|dass]] der Tag ein voller Erfolg war. Am meisten freue ich mich auf die nächste Wanderung im Frühling, [[den|denn|schreibung]] dann blühen die Blumen. Ich nehme meine neue Jacke mit, die ich [[leztes|letztes|schreibung]] Wochenende gekauft habe. Ich schickte das Foto meiner Grossmutter, die in Italien [[wohnd|wohnt|schreibung]]. [[Dan|Dann|schreibung]] telefonierten wir eine halbe Stunde. Das fand ich sehr [[intresant|interessant|schreibung]]. Sie ist [[überhaubt|überhaupt|schreibung]] eine tolle Erzählerin. Sie erzählt so [[spannent|spannend|schreibung]], dass man [[vergisst|vergisst,|komma]] wie spät es ist. [[Wen|Wenn|schreibung]] ich später auch so gut erzählen kann, wäre ich stolz. Meine Schwester musste [[Zuhause|zu Hause|schreibung]] bleiben, weil sie fürs Gymnasium lernt. Ich habe ihr [[nähmlich|nämlich|schreibung]] einen Stein vom Gipfel mitgebracht. Sie hat sich sehr gefreut und mir [[ein kleiner Kuss|einen kleinen Kuss|fall]] gegeben. Ich werde den Tag nie vergessen und freue mich schon auf das nächste [[mal|Mal|gross_klein]]. Ich habe auch mein Handy [[verlohren|verloren|schreibung]], zum Glück hat es ein Kollege gefunden. Meine Eltern waren [[Stolz|stolz|gross_klein]] auf mich.'
 ].join('\n\n');
 function benchParse(sel) {
   const BENCH_MARKUP = sel === 'wander' ? BENCH_WANDER : sel === 'lang' ? BENCH_LANG : BENCH_KURZ;
@@ -1273,7 +1273,16 @@ function korrItems(text, corrected) {
   const edits = diffTok(ta.map(x => x.w), tb.map(x => x.w));
   const isP = w => !/[\p{L}\p{N}]/u.test(w);
   const items = []; let zuGross = 0;
-  edits.forEach(ed => {
+  const split = [];
+  edits.forEach(ed0 => {
+    let ed = ed0;
+    const first = () => tb[ed.b0], last = () => tb[ed.b1 - 1];
+    while (ed.a1 > ed.a0 && ed.b1 - ed.b0 > 1 && isP(first().w)) { split.push({ a0: ed.a0, a1: ed.a0, b0: ed.b0, b1: ed.b0 + 1 }); ed = { a0: ed.a0, a1: ed.a1, b0: ed.b0 + 1, b1: ed.b1 }; }
+    const tail = [];
+    while (ed.a1 > ed.a0 && ed.b1 - ed.b0 > 1 && isP(last().w)) { tail.unshift({ a0: ed.a1, a1: ed.a1, b0: ed.b1 - 1, b1: ed.b1 }); ed = { a0: ed.a0, a1: ed.a1, b0: ed.b0, b1: ed.b1 - 1 }; }
+    split.push(ed); tail.forEach(t => split.push(t));
+  });
+  split.forEach(ed => {
     const dels = ta.slice(ed.a0, ed.a1), ins = tb.slice(ed.b0, ed.b1);
     if (dels.length > 6 || ins.length > 8) { zuGross++; return; }
     const insTxt = ins.length ? corrected.slice(ins[0].s, ins[ins.length - 1].e) : '';
@@ -1334,7 +1343,7 @@ async function runPipelineKorr(model, text, mo, bereiche, usage, opt) {
     if (KORR_ARTEN.indexOf(art) === -1) { art = 'schreibung'; ohneArt++; }
     if (art === 'stil') { stil++; return; }
     if (art === 'komma') gr.push({ typ: 'Z', stelle: it.falsch, kontext: it.kontext, korrektur: it.richtig, hinweis: regel || 'Komma', sicher: true });
-    else rs.push({ falsch: it.falsch, kontext: it.kontext, richtig: it.richtig, art: art, regel: regel, sicher: true });
+    else rs.push({ falsch: it.falsch, kontext: it.kontext, richtig: it.richtig, art: art, regel: regel, sicher: true, exakt: true });
   });
   if (bereiche.indexOf('rechtschreibung') !== -1) parsed.rechtschreibung = rs;
   if (bereiche.indexOf('grammatik') !== -1) parsed.korrekturen = gr;
