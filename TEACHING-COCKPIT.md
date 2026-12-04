@@ -22,7 +22,7 @@ Jede App hat zusätzlich eine eigene Datei (z. B. `ARBEITSWEISE.md` im Repo `gra
 | `lightning` | Lightning | Live-Checks und Exit-Tickets, «Invite only · Demo frei» |
 | `zeitstrahl` | Zeitstrahl | Geschichte/RZG, noch nicht auf der Website |
 | `tensetrainer` | Tense Trainer | Englisch-Zeitformen |
-| `englishlab` | EnglishLab | Englisch-Grammatik mit Theorie, Übungen (A/B/C), Suche, Wörterbuch, Lehrerbereich mit Folien; Kachel aktiv mit Öffnen, Demo und QR; Version 1.1 mit Vokabeltrainer |
+| `englishlab` | EnglishLab | Englisch-Grammatik mit Theorie, Übungen (A/B/C), Suche, Wörterbuch, Lehrerbereich mit Folien; Kachel aktiv mit Öffnen, Demo und QR; Version 1.1 mit Vokabeltrainer; seit 2.24 mit Writing Coach (✍️, Textfeedback von Marty, englisch; Worker `tc-ki-proxy`, Endpunkt `/text`, `lang=en`, Prompts in `js/writing-prompts.js`) |
 | `caroule` | Ça roule | Französisch-Zeitformen, Kachel zunächst «Demnächst» ohne Link |
 | `piano-levels` | Piano Levels | Platzhalter-Kachel (demnächst) |
 | `fitness-timer/` (Unterordner dieses Repos) | Fitness-Timer | Private Trainings-App, gehört nicht zum Teaching Cockpit. Nicht auf der Startseite, keine Kachel, kein QR. Nur direkter Link; `noindex`. Daten nur lokal, kein Firebase |
