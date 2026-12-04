@@ -710,7 +710,7 @@ function chips(items, isOn, action) {
 function startSection() {
   injectCss();
   return '<section id="sec-schreiben" style="margin-top:1.4rem"><div class="colh"><h2>✍️ Schreiben</h2><span>Eigene Texte verbessern</span></div><div class="tiles">' +
-    '<div class="tile act" style="--tc:#db2777"><div class="ti" style="background:#fce7f3">✍️</div><div class="tb"><b>Schreibcoach</b><span class="td">Feedback zu deinem Text von Marty (KI): Aufbau, Satzbau, Wortwahl, Rechtschreibung</span></div>' +
+    '<div class="tile act" style="--tc:#db2777"><div class="ti" style="background:#fce7f3">✍️</div><div class="tb"><b>Schreibcoach</b><span class="td">Feedback zu deinem Text von Marty: Aufbau, Satzbau, Wortwahl, Rechtschreibung</span></div>' +
     '<div class="tbtn"><button class="btn primary" data-a="schreib">Öffnen →</button></div></div></div></section>';
 }
 
@@ -913,7 +913,7 @@ function screen() {
   const fokusItems = [{ v: 'all', l: 'Allgemein' }].concat(BEREICHE.map(b => ({ v: b.id, l: b.kurz })));
 
   let h = '<div class="sc">';
-  h += '<div class="card"><h2 style="margin:0">✍️ Schreibcoach</h2><p class="sc-sub">Feedback zu deinem Text von Marty (KI). Du bekommst Tipps zum Überarbeiten, keine Note.</p></div>';
+  h += '<div class="card"><h2 style="margin:0">✍️ Schreibcoach</h2><p class="sc-sub">Feedback zu deinem Text von Marty. Du bekommst Tipps zum Überarbeiten, keine Note.</p></div>';
 
   h += '<div class="card"><h3 style="margin-top:0">1. Auswahl</h3>' +
     '<label class="sc-l">Niveau</label><div class="muted" style="margin:0">Niveau ' + E(S.niv) + ' (' + E(n.hinweis.replace(/^.\s=\s/, '')) + '). Oben änderbar.</div>' +
