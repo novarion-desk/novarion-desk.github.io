@@ -376,6 +376,9 @@ function cleanFeedback(fb, text, niveau, modus, bereiche) {
     const c = ctxOf(text, f, r);
     const art = str(r && r.art).toLowerCase();
     const key = r && typeof r.off === 'number' ? 'o' + r.off : f + '|' + c;
+    const key2 = c ? f + '|' + ri + '|' + c : '';
+    if (key2 && seen.has(key2)) { out.verworfen++; return; }
+    if (key2) seen.add(key2);
     if (!f || !String(text).includes(f) || istScheinfehler(f, ri, str(r && r.regel), text) || dassArtikel(c, f) || (!c && /^(das|dass)$/i.test(f)) || seen.has(key)) { out.verworfen++; return; }
     seen.add(key);
     const it = { falsch: f, richtig: ri, regel: str(r.regel), sicher: istSicher(r), ctx: c, art: art, off: r && typeof r.off === 'number' ? r.off : null };
@@ -872,6 +875,7 @@ function resultHtml() {
   if (fb.teilFehler && fb.teilFehler.length) h += '<div class="card sc-ai"><b>Nicht alles konnte geprüft werden:</b> ' + fb.teilFehler.map(E).join(', ') + '. Tippe nochmals auf «Nochmals prüfen».</div>';
   if (st.fromPhoto) h += '<div class="card sc-ai">Dieser Text stammt aus einem Foto. Lesefehler bei der Abschrift sind möglich.</div>';
   h += '<div class="card sc-ai">' + E(KI_HINWEIS) + '</div>';
+  if (st.fbReal && st.testmode && st.diagData) h += '<div class="sc-row"><button type="button" class="btn" data-a="sc-diag">Diagnose kopieren</button><span class="muted" id="sc-diag-msg"></span></div>';
   if (st.fbReal && st.testmode && st.meta) {
     h += '<div class="sc-meta">Test: ' + (st.fbModus === 'kurz' ? 'Kurz' : 'Ausführlich') + ' · Modell ' + E(st.meta.model) + ' · ' + (st.meta.ms / 1000).toFixed(1) + ' s' +
       (st.meta.cost ? ' · Tokens: ' + st.meta.cost.inT + ' ein / ' + st.meta.cost.outT + ' aus · ca. $' + st.meta.cost.usd.toFixed(5) : '') +
@@ -923,7 +927,7 @@ function screen() {
   h += resultHtml();
 
   h += '<details class="card" id="sc-testd"' + (st.testOpen ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">Test mit echter KI (nur Vorschau)</summary>' +
-    '<p class="muted">Stand des Schreibcoach-Codes: 20261204j (Wort für Wort getrennt, feste Reihenfolge, bessere Regeln)</p>' +
+    '<p class="muted">Stand des Schreibcoach-Codes: 20261204k (Diagnose-Knopf, Zeitformen nur bei klarem Fehler, Duplikat-Absicherung)</p>' +
     '<p class="muted">Ohne Key zeigt die Vorschau ein Beispiel-Feedback. Mit deinem Mistral-Key geht die Anfrage direkt von diesem Gerät an Mistral. Der Key bleibt nur in diesem Browser.</p>' +
     '<label class="sc-l" for="sc-key">Mistral-API-Key</label><input type="password" id="sc-key" autocomplete="off" value="' + E(st.key) + '" placeholder="Key einfügen">' +
     '<label class="sc-l" for="sc-mk">Modell für «Kurz» und «Erkläre mir das»</label><input type="text" id="sc-mk" value="' + E(st.modelKurz) + '">' +
@@ -1266,7 +1270,7 @@ async function runPipeline(model, text, mo, bereiche, usage) {
 /* ----- Methode «Korrekturtext + Vergleich»: Die KI schreibt den Text korrigiert neu, die App vergleicht und markiert die Unterschiede im Original. ----- */
 function korrSystem(sorteId) {
   const z = ZEIT[sorteId] ? ' Erwartete Zeitform dieser Textsorte: ' + ZEIT[sorteId] + '.' : '';
-  return 'Du bist Korrekturleser für Schweizer Hochdeutsch (Schweizer Rechtschreibung: «ss» statt «ß»). Du bekommst einen Schülertext. Gib den VOLLSTÄNDIGEN Text zurück, in dem du ALLE Fehler korrigiert hast: Rechtschreibung, Gross- und Kleinschreibung, das/dass, den/denn, Fall (Kasus, Genus, Artikel), Verbformen, Zeitformen (Tempus) und fehlende oder falsche Kommas. Gehe den Text Satz für Satz durch und übersieh nichts.' + z + ' WICHTIG: Ändere sonst NICHTS. Keine Umformulierungen, keine Stilverbesserungen, keine anderen Wörter, keine Umstellungen, keine Ergänzungen oder Streichungen ausser für die Korrektur. Korrekte Stellen bleiben Zeichen für Zeichen gleich. Behalte Absätze und Zeilenumbrüche bei. Antworte NUR mit dem korrigierten Text, ohne Einleitung, ohne Anführungszeichen, ohne Kommentar.';
+  return 'Du bist Korrekturleser für Schweizer Hochdeutsch (Schweizer Rechtschreibung: «ss» statt «ß»). Du bekommst einen Schülertext. Gib den VOLLSTÄNDIGEN Text zurück, in dem du ALLE Fehler korrigiert hast: Rechtschreibung, Gross- und Kleinschreibung, das/dass, den/denn, Fall (Kasus, Genus, Artikel), Verbformen, Zeitformen (Tempus, aber nur wenn die Zeitform eindeutig falsch ist) und fehlende oder falsche Kommas. Gehe den Text Satz für Satz durch und übersieh nichts.' + z + ' WICHTIG: Ändere sonst NICHTS. Wenn mehrere Varianten richtig sind (zum Beispiel Präsens statt Präteritum in einer Erzählung, die sonst stimmig ist, oder eine andere erlaubte Wortstellung), lasse den Schülersatz unverändert. Keine Umformulierungen, keine Stilverbesserungen, keine anderen Wörter, keine Umstellungen, keine Ergänzungen oder Streichungen ausser für die Korrektur. Korrekte Stellen bleiben Zeichen für Zeichen gleich. Behalte Absätze und Zeilenumbrüche bei. Antworte NUR mit dem korrigierten Text, ohne Einleitung, ohne Anführungszeichen, ohne Kommentar.';
 }
 function tokenize(t) {
   const out = []; const re = /[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*|[^\s\p{L}\p{N}]/gu; let m;
@@ -1412,6 +1416,7 @@ async function go() {
       st.fb.teilFehler = teilFehler;
       st.fbReal = true;
       st.meta = { model: model, ms: Date.now() - t0, cost: estimateCost(model, usage) };
+      st.diagData = { modell: st.meta && st.meta.model, modus: mo, niveau: S.niv, sorte: st.sorte, original: text, korrigiert: pl.korrText || '', rs: st.fb.rechtschreibung.map(x => ({ falsch: x.falsch, richtig: x.richtig, art: x.art, off: x.off })), korrekturen: st.fb.korrekturen.map(x => ({ typ: x.typ, stelle: x.stelle, korrektur: x.korrektur, off: x.off })) };
       st.cmp = hadRs && st.prev && st.prev.hadRs ? compareRuns(st.prev, text, st.fb.rechtschreibung) : null;
       st.prev = { text: text, falsch: st.fb.rechtschreibung.map(x => x.falsch), hadRs: hadRs };
     }
@@ -1472,6 +1477,13 @@ function click(a, b, v) {
     case 'sc-photo': { const f = document.getElementById('sc-file'); if (f) f.click(); break; }
     case 'sc-transcribe': transcribe(); break;
     case 'sc-go': go(); break;
+    case 'sc-diag': {
+      const txt = JSON.stringify(st.diagData, null, 1), msg = document.getElementById('sc-diag-msg');
+      const ok = () => { if (msg) msg.textContent = ' Kopiert, bitte im Chat einfügen.'; };
+      const fallback = () => { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); ok(); } catch (e) { if (msg) msg.textContent = ' Kopieren nicht möglich.'; } ta.remove(); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, fallback); else fallback();
+      break;
+    }
     case 'sc-bench': runBench(); break;
     case 'sc-benchtext': { const B = benchParse(st.benchSel); st.text = B.text; st.sorte = st.benchSel === 'wander' ? 'bericht' : st.benchSel === 'beschr' ? 'beschreibung' : 'eroerterung_dialektisch'; st.prev = null; st.fromPhoto = false; st.photoOk = false; resetResult(); render(); break; }
     case 'sc-explain': explain(Number(v)); break;
