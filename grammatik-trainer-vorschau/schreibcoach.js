@@ -607,7 +607,7 @@ const st = {
   jahr: 2, sorte: 'bericht', modus: null, fokus: [], text: '',
   fb: null, fbReal: false, meta: null, cmp: null, hadRs: false, fbModus: 'kurz',
   loading: false, err: '', expl: {}, explBusy: {}, explN: 0, items: [], ctx: null, prev: null,
-  bench: null, benchSel: 'kurz', benchModels: 'mistral-small-2603, mistral-medium-latest, mistral-large-latest', key: '', modelKurz: 'mistral-small-2603', modelAusf: 'mistral-small-2603', testmode: true,
+  bench: null, benchMethode: 'korr', benchSel: 'kurz', benchModels: 'mistral-small-2603, mistral-medium-latest, mistral-large-latest', key: '', modelKurz: 'mistral-small-2603', modelAusf: 'mistral-small-2603', testmode: true,
   fbText: '', fbNiv: '', marks: [], hide: {}, photo: '', photoPdf: '', photoMethod: 'ocr', modelFoto: 'mistral-small-2603', photoBusy: false, fromPhoto: false, photoOrig: '', photoOk: false, photoDemo: false
 };
 try { st.key = localStorage.getItem('tfd_key') || ''; } catch (e) {}
@@ -923,7 +923,7 @@ function screen() {
   h += resultHtml();
 
   h += '<details class="card" id="sc-testd"' + (st.testOpen ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">Test mit echter KI (nur Vorschau)</summary>' +
-    '<p class="muted">Stand des Schreibcoach-Codes: 20261204d (Textabschnitte, Kontext-Markierung, Modell-Vergleich mit Teilanfragen-Anzeige)</p>' +
+    '<p class="muted">Stand des Schreibcoach-Codes: 20261204e (Modell-Vergleich mit neuer Methode Korrekturtext + Vergleich, Listen-Limit im Test aufgehoben)</p>' +
     '<p class="muted">Ohne Key zeigt die Vorschau ein Beispiel-Feedback. Mit deinem Mistral-Key geht die Anfrage direkt von diesem Gerät an Mistral. Der Key bleibt nur in diesem Browser.</p>' +
     '<label class="sc-l" for="sc-key">Mistral-API-Key</label><input type="password" id="sc-key" autocomplete="off" value="' + E(st.key) + '" placeholder="Key einfügen">' +
     '<label class="sc-l" for="sc-mk">Modell für «Kurz» und «Erkläre mir das»</label><input type="text" id="sc-mk" value="' + E(st.modelKurz) + '">' +
@@ -932,6 +932,7 @@ function screen() {
     '<div class="sc-row"><label class="muted"><input type="checkbox" id="sc-tm"' + (st.testmode ? ' checked' : '') + '> Tokens und Kosten anzeigen</label></div>' +
     '<h4 style="margin:1.2rem 0 .3rem">Modell-Vergleich</h4>' +
     '<p class="muted">Prüft einen festen Testtext (' + benchN().words + ' Wörter, ' + benchN().total + ' eingebaute Fehler, ' + benchN().traps + ' korrekte Fallen) mit jedem Modell und zählt: gefunden, richtig eingeordnet, falsch markiert. Die langen Texte dienen als Belastungstest.</p>' +
+    '<label class="sc-l" for="sc-bmeth">Methode</label><select id="sc-bmeth"><option value="korr"' + (st.benchMethode !== 'liste' ? ' selected' : '') + '>Korrekturtext + Vergleich (neu)</option><option value="liste"' + (st.benchMethode === 'liste' ? ' selected' : '') + '>Fehlerliste (bisher)</option></select>' +
     '<label class="sc-l" for="sc-bsel">Testtext</label><select id="sc-bsel"><option value="kurz"' + (st.benchSel === 'kurz' ? ' selected' : '') + '>Kurz (ca. 280 Wörter, 26 Fehler)</option><option value="lang"' + (st.benchSel === 'lang' ? ' selected' : '') + '>Lang (ca. 750 Wörter, 52 Fehler)</option><option value="wander"' + (st.benchSel === 'wander' ? ' selected' : '') + '>Bericht Wandertag (ca. 550 Wörter, 53 Fehler)</option></select>' +
     '<label class="sc-l" for="sc-bm">Modelle (mit Komma getrennt)</label><input type="text" id="sc-bm" value="' + E(st.benchModels) + '">' +
     '<div class="sc-row"><button type="button" class="btn primary" data-a="sc-bench"' + (st.bench && st.bench.running ? ' disabled' : '') + '>' + (st.bench && st.bench.running ? 'Läuft …' : 'Vergleich starten') + '</button> <button type="button" class="btn sm" data-a="sc-benchtext">Testtext ins Textfeld setzen</button></div>' + benchHtml() + '</details>';
@@ -1168,11 +1169,13 @@ async function runBench() {
     try {
       const saveSorte = st.sorte; st.sorte = st.benchSel === 'wander' ? 'bericht' : 'eroerterung_dialektisch';
       let pl;
-      try { pl = await runPipeline(model, B.text, 'ausfuehrlich', bereiche, usage); } finally { st.sorte = saveSorte; }
-      const fb = cleanFeedback(pl.parsed, B.text, S.niv, 'ausfuehrlich', bereiche);
+      const capN = NIVEAUS[S.niv], capF = capN.maxFehler, capK = capN.maxKorr; capN.maxFehler = 999; capN.maxKorr = 999;
+      try { pl = st.benchMethode === 'liste' ? await runPipeline(model, B.text, 'ausfuehrlich', bereiche, usage) : await runPipelineKorr(model, B.text, 'ausfuehrlich', bereiche, usage, { ohneRest: true }); } finally { st.sorte = saveSorte; }
+      const fbRaw = cleanFeedback(pl.parsed, B.text, S.niv, 'ausfuehrlich', bereiche); capN.maxFehler = capF; capN.maxKorr = capK;
+      const fb = fbRaw;
       const sc = benchScore(B.text, B.gold, B.traps, fb);
       const c = estimateCost(model, usage);
-      st.bench.rows.push({ model: model, s: Math.round((Date.now() - t0) / 1000), usd: c ? c.usd : null, sc: sc, teil: pl.teilFehler, diag: pl.diag, roh: pl.roh, nach: arr(fb.rechtschreibung).length + arr(fb.korrekturen).length });
+      st.bench.rows.push({ model: model, s: Math.round((Date.now() - t0) / 1000), usd: c ? c.usd : null, sc: sc, teil: pl.teilFehler, diag: pl.diag, roh: pl.roh, kt: pl.korrText || '', nach: arr(fb.rechtschreibung).length + arr(fb.korrekturen).length });
     } catch (e) {
       st.bench.rows.push({ model: model, s: Math.round((Date.now() - t0) / 1000), err: e.message || String(e) });
     }
@@ -1188,7 +1191,7 @@ function benchHtml() {
       ? '<tr><td>' + E(r.model) + '</td><td colspan="5" class="sc-falsch">' + E(r.err) + '</td></tr>'
       : '<tr><td>' + E(r.model) + '</td><td>' + r.s + ' s</td><td>' + (r.usd == null ? '–' : (r.usd * 100).toFixed(1) + ' Rp.') + '</td><td><b>' + r.sc.found + ' / ' + r.sc.total + '</b></td><td>' + r.sc.richtigTyp + ' / ' + r.sc.found + '</td><td>' + r.sc.falle.length + ' in Fallen, ' + r.sc.extra.length + ' zusätzlich</td></tr>').join('') + '</table>';
     b.rows.forEach(r => { if (r.err) return;
-      h += '<details><summary>' + E(r.model) + ': Details</summary><p><b>Teilanfragen:</b> ' + E((r.diag || []).map(d => d.name.replace('Grammatik, Zeichensetzung und Zeitform', 'Gramm.').replace('Inhalt, Satzbau, Wortwahl und Stil', 'Inhalt') + ': ' + (d.ok ? d.n + ' Einträge' : 'FEHLGESCHLAGEN')).join(' · ') || '–') + '</p><p><b>Einträge der KI (Rechtschreibung + Grammatik):</b> ' + (r.roh == null ? '–' : r.roh) + ', nach den Filtern der App: ' + (r.nach == null ? '–' : r.nach) + '</p><p><b>Übersehen:</b> ' + E(r.sc.missed.join('; ') || '–') + '</p><p><b>Falsch markiert (korrekte Stellen):</b> ' + E(r.sc.falle.join('; ') || '–') + '</p><p><b>Zusätzliche Markierungen (bitte prüfen, evtl. echte Fehler):</b> ' + E(r.sc.extra.join('; ') || '–') + '</p>' + (r.teil && r.teil.length ? '<p class="sc-falsch">Teil fehlgeschlagen: ' + E(r.teil.join(', ')) + '</p>' : '') + '</details>'; });
+      h += '<details><summary>' + E(r.model) + ': Details</summary><p><b>Teilanfragen:</b> ' + E((r.diag || []).map(d => d.name.replace('Grammatik, Zeichensetzung und Zeitform', 'Gramm.').replace('Inhalt, Satzbau, Wortwahl und Stil', 'Inhalt') + ': ' + (d.ok ? d.n + ' Einträge' : 'FEHLGESCHLAGEN')).join(' · ') || '–') + '</p>' + (r.kt ? '<details><summary>Korrigierter Text der KI</summary><p style="white-space:pre-wrap">' + E(r.kt) + '</p></details>' : '') + '<p><b>Einträge der KI (Rechtschreibung + Grammatik):</b> ' + (r.roh == null ? '–' : r.roh) + ', nach den Filtern der App: ' + (r.nach == null ? '–' : r.nach) + '</p><p><b>Übersehen:</b> ' + E(r.sc.missed.join('; ') || '–') + '</p><p><b>Falsch markiert (korrekte Stellen):</b> ' + E(r.sc.falle.join('; ') || '–') + '</p><p><b>Zusätzliche Markierungen (bitte prüfen, evtl. echte Fehler):</b> ' + E(r.sc.extra.join('; ') || '–') + '</p>' + (r.teil && r.teil.length ? '<p class="sc-falsch">Teil fehlgeschlagen: ' + E(r.teil.join(', ')) + '</p>' : '') + '</details>'; });
   }
   return h;
 }
@@ -1236,6 +1239,108 @@ async function runPipeline(model, text, mo, bereiche, usage) {
   if (hasRs && okRs.length) parsed.rechtschreibung = rs;
   if (hasGr && okGr.length) parsed.korrekturen = gr;
   return { parsed: parsed, teilFehler: teilFehler, rsAlleFehl: hasRs && !okRs.length, diag: diag, roh: rs.length + gr.length };
+}
+
+
+/* ----- Methode «Korrekturtext + Vergleich»: Die KI schreibt den Text korrigiert neu, die App vergleicht und markiert die Unterschiede im Original. ----- */
+function korrSystem(sorteId) {
+  const z = ZEIT[sorteId] ? ' Erwartete Zeitform dieser Textsorte: ' + ZEIT[sorteId] + '.' : '';
+  return 'Du bist Korrekturleser für Schweizer Hochdeutsch (Schweizer Rechtschreibung: «ss» statt «ß»). Du bekommst einen Schülertext. Gib den VOLLSTÄNDIGEN Text zurück, in dem du ALLE Fehler korrigiert hast: Rechtschreibung, Gross- und Kleinschreibung, das/dass, den/denn, Fall (Kasus, Genus, Artikel), Verbformen, Zeitformen (Tempus) und fehlende oder falsche Kommas. Gehe den Text Satz für Satz durch und übersieh nichts.' + z + ' WICHTIG: Ändere sonst NICHTS. Keine Umformulierungen, keine Stilverbesserungen, keine anderen Wörter, keine Umstellungen, keine Ergänzungen oder Streichungen ausser für die Korrektur. Korrekte Stellen bleiben Zeichen für Zeichen gleich. Behalte Absätze und Zeilenumbrüche bei. Antworte NUR mit dem korrigierten Text, ohne Einleitung, ohne Anführungszeichen, ohne Kommentar.';
+}
+function tokenize(t) {
+  const out = []; const re = /[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*|[^\s\p{L}\p{N}]/gu; let m;
+  while ((m = re.exec(t))) out.push({ w: m[0], s: m.index, e: m.index + m[0].length });
+  return out;
+}
+function diffTok(a, b) {
+  let s0 = 0; while (s0 < a.length && s0 < b.length && a[s0] === b[s0]) s0++;
+  let e0 = 0; while (e0 < a.length - s0 && e0 < b.length - s0 && a[a.length - 1 - e0] === b[b.length - 1 - e0]) e0++;
+  const A = a.slice(s0, a.length - e0), B = b.slice(s0, b.length - e0);
+  const n = A.length, m = B.length, W = m + 1;
+  const L = new Uint16Array((n + 1) * (m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i * W + j] = A[i] === B[j] ? L[(i + 1) * W + j + 1] + 1 : Math.max(L[(i + 1) * W + j], L[i * W + j + 1]);
+  const edits = []; let i = 0, j = 0, cur = null;
+  const flush = () => { if (cur) { edits.push(cur); cur = null; } };
+  while (i < n || j < m) {
+    if (i < n && j < m && A[i] === B[j]) { flush(); i++; j++; }
+    else if (j < m && (i >= n || L[i * W + j + 1] >= L[(i + 1) * W + j])) { if (!cur) cur = { a0: i + s0, a1: i + s0, b0: j + s0, b1: j + s0 }; j++; cur.b1 = j + s0; }
+    else { if (!cur) cur = { a0: i + s0, a1: i + s0, b0: j + s0, b1: j + s0 }; i++; cur.a1 = i + s0; }
+  }
+  flush(); return edits;
+}
+function korrItems(text, corrected) {
+  const ta = tokenize(text), tb = tokenize(corrected);
+  const edits = diffTok(ta.map(x => x.w), tb.map(x => x.w));
+  const isP = w => !/[\p{L}\p{N}]/u.test(w);
+  const items = []; let zuGross = 0;
+  edits.forEach(ed => {
+    const dels = ta.slice(ed.a0, ed.a1), ins = tb.slice(ed.b0, ed.b1);
+    if (dels.length > 6 || ins.length > 8) { zuGross++; return; }
+    const insTxt = ins.length ? corrected.slice(ins[0].s, ins[ins.length - 1].e) : '';
+    let falsch, richtig, from, to;
+    if (dels.length) {
+      falsch = text.slice(dels[0].s, dels[dels.length - 1].e); richtig = insTxt; from = ed.a0; to = ed.a1 - 1;
+      if (!ins.length) {
+        const prev = ta[ed.a0 - 1];
+        if (dels.every(d => isP(d.w)) && prev) { falsch = text.slice(prev.s, dels[dels.length - 1].e); richtig = prev.w; from = ed.a0 - 1; }
+        else richtig = '(streichen)';
+      }
+    } else {
+      const prev = ta[ed.a0 - 1]; if (!prev) return;
+      falsch = prev.w; from = to = ed.a0 - 1;
+      richtig = ins.every(d => isP(d.w)) ? prev.w + insTxt : prev.w + ' ' + insTxt;
+    }
+    const kontext = text.slice(ta[Math.max(0, from - 1)].s, ta[Math.min(ta.length - 1, to + 1)].e);
+    items.push({ falsch: falsch, richtig: richtig, kontext: kontext });
+  });
+  return { items: items, zuGross: zuGross };
+}
+const KORR_ARTEN = ['schreibung', 'gross_klein', 'dass', 'verbform', 'fall', 'zeit', 'komma', 'stil'];
+async function korrKlassifiziere(model, items, usage) {
+  const sys = 'Du ordnest Korrekturen in einem Schülertext ein. Für jede Korrektur gibst du die Art und eine kurze Regel. Arten: schreibung (Rechtschreibung, Buchstaben, auch Verwechslungen wie viel/fiel oder den/denn), gross_klein, dass (das/dass), verbform (falsche Verbform, falsches Verb oder Übereinstimmung Subjekt-Verb, z. B. «rennte → rannte», «Schüler hat → haben»), fall (Kasus, Genus oder Artikel, z. B. «mit dem Kinder → mit den Kindern»), zeit (falsche Zeitform), komma (Satzzeichen), stil (nur Stil oder Wortwahl, kein echter Fehler). Antworte als JSON: {"eintraege":[{"i":0,"art":"schreibung","regel":"höchstens 12 Wörter"}]}';
+  const out = {}; const batches = [];
+  for (let i = 0; i < items.length; i += 30) batches.push(items.slice(i, i + 30).map((x, k) => ({ i: i + k, falsch: x.falsch, richtig: x.richtig, kontext: x.kontext })));
+  const res = await Promise.all(batches.map((b, bi) => sleep(bi * 300).then(async () => {
+    const msgs = [{ role: 'system', content: sys }, { role: 'user', content: JSON.stringify({ korrekturen: b }) }];
+    const r = await callMistral(st.key, model, msgs, { json: true, maxTokens: 2500, temp: 0 });
+    if (usage && r.usage) { usage.prompt_tokens += r.usage.prompt_tokens || 0; usage.completion_tokens += r.usage.completion_tokens || 0; }
+    return parseModelJson(r.content);
+  }).catch(() => null)));
+  let ausfall = 0;
+  res.forEach(o => { if (!o) { ausfall++; return; } arr(o.eintraege).forEach(e => { if (e && typeof e.i === 'number') out[e.i] = { art: String(e.art || '').toLowerCase(), regel: String(e.regel || '') }; }); });
+  return { map: out, ausfall: ausfall };
+}
+async function runPipelineKorr(model, text, mo, bereiche, usage, opt) {
+  const diag = []; const w = countWords(text);
+  const jobs = [];
+  jobs.push((async () => {
+    const msgs = [{ role: 'system', content: korrSystem(st.sorte) }, { role: 'user', content: text }];
+    const r = await callMistral(st.key, model, msgs, { json: false, maxTokens: Math.max(1500, w * 4), temp: 0 });
+    if (usage && r.usage) { usage.prompt_tokens += r.usage.prompt_tokens || 0; usage.completion_tokens += r.usage.completion_tokens || 0; }
+    return r.content.replace(/^```[a-z]*\n?|\n?```$/g, '').trim();
+  })());
+  const restJob = (opt && opt.ohneRest) ? Promise.resolve(null) : askPart(model, { g: 'rest', p: 'rest', tok: 5000, name: 'Inhalt, Satzbau, Wortwahl und Stil', temp: 0.2 }, text, mo, bereiche, usage).catch(e => { throw e; });
+  const [korr, rest] = await Promise.all([jobs[0], restJob]);
+  const parsed = rest ? Object.assign({}, rest) : {};
+  const { items, zuGross } = korrItems(text, korr);
+  const kl = await korrKlassifiziere(model, items, usage);
+  const rs = [], gr = []; let stil = 0, ohneArt = 0;
+  items.forEach((it, i) => {
+    let art = (kl.map[i] && kl.map[i].art) || ''; const regel = (kl.map[i] && kl.map[i].regel) || '';
+    const lo = x => x.toLowerCase(), ohneP = x => x.replace(/[,;:]/g, '');
+    if (ohneP(it.falsch) === ohneP(it.richtig) && it.falsch !== it.richtig) art = 'komma';
+    else if (lo(it.falsch) === 'das' && lo(it.richtig) === 'dass') art = 'dass';
+    else if (lo(it.falsch) === lo(it.richtig)) art = 'gross_klein';
+    if (KORR_ARTEN.indexOf(art) === -1) { art = 'schreibung'; ohneArt++; }
+    if (art === 'stil') { stil++; return; }
+    if (art === 'komma') gr.push({ typ: 'Z', stelle: it.falsch, kontext: it.kontext, korrektur: it.richtig, hinweis: regel || 'Komma', sicher: true });
+    else rs.push({ falsch: it.falsch, kontext: it.kontext, richtig: it.richtig, art: art, regel: regel, sicher: true });
+  });
+  if (bereiche.indexOf('rechtschreibung') !== -1) parsed.rechtschreibung = rs;
+  if (bereiche.indexOf('grammatik') !== -1) parsed.korrekturen = gr;
+  diag.push({ name: 'Korrekturtext (' + countWords(korr) + ' Wörter)', g: 'korr', ok: true, n: items.length });
+  diag.push({ name: 'Einordnung (verworfen als Stil: ' + stil + ', zu grosse Umbauten: ' + zuGross + ')', g: 'kl', ok: kl.ausfall === 0, n: items.length - stil });
+  return { parsed: parsed, teilFehler: kl.ausfall ? ['Einordnung'] : [], rsAlleFehl: false, diag: diag, roh: rs.length + gr.length, korrText: korr };
 }
 
 async function go() {
@@ -1346,6 +1451,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   const t = e.target;
   if (!t || !t.id) return;
+  if (t.id === 'sc-bmeth') { st.benchMethode = t.value; st.bench = null; render(); }
   if (t.id === 'sc-bsel') { st.benchSel = t.value; if (t.value === 'lang') st.benchModels = 'mistral-small-2603, mistral-medium-latest'; if (t.value === 'wander') st.benchModels = 'mistral-small-2603, mistral-medium-latest, mistral-large-latest'; st.bench = null; render(); }
   else if (t.id === 'sc-sorte') { st.sorte = t.value; resetResult(); render(); }
   else if (t.id === 'sc-tm') { st.testmode = t.checked; render(); }
