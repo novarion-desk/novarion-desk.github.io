@@ -661,6 +661,17 @@ function injectCss() {
     '.sc .sc-bw{display:flex;gap:.7rem;align-items:flex-start;margin-bottom:.6rem}',
     '.sc table{width:100%;border-collapse:collapse;font-size:.96rem}.sc th,.sc td{text-align:left;padding:.4rem .4rem;border-bottom:1px solid var(--line);vertical-align:top}',
     '.sc td:nth-child(1),.sc td:nth-child(2){white-space:nowrap;padding-right:.8rem}',
+    '.sc .sc-mini{font-size:.74rem;padding:.2rem .5rem;min-height:0;min-width:0;margin:0 0 .25rem .25rem;white-space:nowrap}',
+    '.sc .sc-rsr{display:flex;flex-wrap:wrap;gap:.2rem .6rem;justify-content:space-between;align-items:flex-start;padding:.5rem 0;border-bottom:1px solid var(--line)}.sc .sc-rsl{flex:1 1 12rem;min-width:0}',
+    '.sc .sc-rg{color:var(--muted);font-size:.9rem}.sc .sc-w{font-weight:700}',
+    '.sc .sc-bt{display:flex;gap:.25rem;flex:0 0 auto}.sc .sc-bt .sc-act{margin:0;display:flex;gap:.25rem}.sc .sc-bt .sc-mini{margin:0}.sc .sc-rsr .sc-expl{flex:1 1 100%}',
+    '.sc .sc-ctxb{background:none;border:0;padding:0;font:inherit;cursor:pointer}',
+    '.sc-pop-bg{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:1rem}',
+    '.sc-pop{background:#fff;color:#0f172a;border-radius:.9rem;max-width:34rem;width:100%;padding:1rem 1.1rem;box-shadow:0 10px 40px rgba(0,0,0,.3);font-size:1.02rem;line-height:1.6}',
+    '.sc-pop .ppt{font-size:.8rem;font-weight:800;color:#64748b;text-transform:uppercase;letter-spacing:.04em;margin-bottom:.4rem}',
+    '.sc-pop mark{background:#fecaca;border-radius:.3rem;padding:0 .2rem;color:inherit;font-weight:700}',
+    '.sc-pop .pr{margin-top:.6rem;font-size:.95rem}.sc-pop .pr b{color:#15803d}',
+    '.sc-pop button{margin-top:.8rem}',
     '.sc .sc-falsch{color:var(--bad);text-decoration:line-through}.sc .sc-richtig{color:var(--ok);font-weight:700}',
     '.sc .sc-act{margin-top:.4rem}',
     '.sc .sc-expl{margin-top:.5rem;padding:.6rem .8rem;background:var(--primary-l);border-left:4px solid var(--primary);border-radius:.5rem;font-size:.94rem;white-space:pre-wrap}',
@@ -722,8 +733,8 @@ function expBtn(item) {
   const id = st.items.length;
   st.items.push(item);
   const done = st.expl[id], busy = st.explBusy[id];
-  return '<div class="sc-act"><button type="button" class="btn sm" data-a="sc-explain" data-v="' + id + '"' + (done || busy ? ' disabled' : '') + '>' +
-    (busy ? 'Einen Moment …' : done ? '✓ erklärt' : 'Erkläre mir das') + '</button> ' + showBtn(item.falsch || item.stelle) + '</div>' + (done ? '<div class="sc-expl">' + E(done) + '</div>' : '');
+  return '<div class="sc-act"><button type="button" class="btn sm sc-mini" data-a="sc-explain" data-v="' + id + '"' + (done || busy ? ' disabled' : '') + '>' +
+    (busy ? 'Einen Moment …' : done ? '✓ erklärt' : '💡 Erkläre') + '</button> ' + showBtn(item.falsch || item.stelle) + '</div>' + (done ? '<div class="sc-expl">' + E(done) + '</div>' : '');
 }
 function stelleHtml(x) { const l = Array.isArray(x) ? x : (x ? [x] : []); return l.length ? ' ' + l.map(t => '<q>«' + E(t) + '»</q>').join(' ') : ''; }
 function card(title, inner, cls) { return '<div class="card' + (cls ? ' ' + cls : '') + '"><h3 style="margin-top:0">' + E(title) + '</h3>' + inner + '</div>'; }
@@ -759,9 +770,30 @@ function markIndexFor(t) {
   const x = String(t).replace(/^[\s«»"„“”'…\.]+|[\s«»"„“”'…\.]+$/g, '');
   return st.marks.findIndex(m => st.fbText.slice(m.s, m.e) === x);
 }
+function satzUm(text, s, e) {
+  let a = s; while (a > 0 && !/[.!?\n]/.test(text[a - 1])) a--;
+  let b = e; while (b < text.length && !/[.!?\n]/.test(text[b])) b++;
+  if (b < text.length && /[.!?]/.test(text[b])) b++;
+  return { s: a, e: b };
+}
+function ctxPopup(i) {
+  const m = st.marks && st.marks[i]; if (!m || !st.fbText) return;
+  const t = st.fbText, q = satzUm(t, m.s, m.e);
+  const kor = (st.fb && (st.fb.rechtschreibung || []).concat(st.fb.korrekturen || []).find(x => markIndexFor(x.falsch || x.stelle) === i)) || null;
+  const richtig = kor ? (kor.richtig || kor.korrektur || '') : '';
+  const bg = document.createElement('div'); bg.className = 'sc-pop-bg';
+  bg.innerHTML = '<div class="sc-pop" role="dialog" aria-label="Wort im Satz"><div class="ppt">Dein Satz</div><div>' +
+    (q.s > 0 ? '… ' : '') + E(t.slice(q.s, m.s).replace(/^\s+/, '')) + '<mark>' + E(t.slice(m.s, m.e)) + '</mark>' + E(t.slice(m.e, q.e).replace(/\s+$/, '')) + (q.e < t.length ? ' …' : '') + '</div>' +
+    (richtig ? '<div class="pr">Besser: <b>' + E(richtig) + '</b></div>' : '') + '<button type="button" class="btn primary sm">Schliessen</button></div>';
+  const close = () => { if (bg.parentNode) bg.parentNode.removeChild(bg); document.removeEventListener('keydown', onKey); };
+  const onKey = ev => { if (ev.key === 'Escape') close(); };
+  bg.addEventListener('click', ev => { if (ev.target === bg || ev.target.tagName === 'BUTTON') close(); });
+  document.addEventListener('keydown', onKey);
+  document.body.appendChild(bg);
+}
 function showBtn(t) {
   const i = markIndexFor(t);
-  return i < 0 ? '' : '<button type="button" class="btn sm" data-a="sc-show" data-v="' + i + '">↑ Im Text zeigen</button>';
+  return i < 0 ? '' : '<button type="button" class="btn sm sc-mini" data-a="sc-show" data-v="' + i + '" title="Im Text zeigen">↑ Text</button>';
 }
 function selectMark(i, scroll) {
   if (!st.marks || !st.marks[i]) return;
@@ -821,13 +853,15 @@ function resultHtml() {
   const rsInner = () => {
     let inner;
     if (fb.rechtschreibung.length) {
-      inner = '<table><tr><th>Falsch</th><th>Richtig</th><th>Regel</th></tr>' + fb.rechtschreibung.map(x => {
+      inner = '<div class="sc-rs">' + fb.rechtschreibung.map(x => {
         const btn = expBtn({ kind: 'rs', falsch: x.falsch, richtig: x.richtig, regel: x.regel });
         const id = st.items.length - 1;
-        const expl = st.expl[id] ? '<tr><td colspan="3"><div class="sc-expl">' + E(st.expl[id]) + '</div></td></tr>' : '';
+        const expl = st.expl[id] ? '<div class="sc-expl">' + E(st.expl[id]) + '</div>' : '';
         const btnOnly = btn.replace(/<div class="sc-expl">[\s\S]*<\/div>$/, '');
-        return '<tr><td class="sc-falsch">' + E(x.falsch) + (x.sicher ? '' : '<span class="sc-uns-t">unsicher</span>') + '</td><td class="sc-richtig">' + E(x.richtig) + '</td><td>' + E(x.regel) + (x.sicher ? '' : ' <span class="muted">Wenn du es schon richtig hattest, ignoriere das.</span>') + btnOnly + '</td></tr>' + expl;
-      }).join('') + '</table>';
+        const ci = markIndexFor(x.falsch);
+        return '<div class="sc-rsr"><div class="sc-rsl"><div><span class="sc-w">' + (ci < 0 ? '<span class="sc-falsch">' + E(x.falsch) + '</span>' : '<button type="button" class="sc-falsch sc-ctxb" data-a="sc-ctx" data-v="' + ci + '" title="Wort im Satz zeigen">' + E(x.falsch) + '</button>') + (x.sicher ? '' : '<span class="sc-uns-t">unsicher</span>') + ' → <span class="sc-richtig">' + E(x.richtig) + '</span></span></div>' +
+          '<div class="sc-rg">' + E(x.regel) + (x.sicher ? '' : ' <span class="muted">Wenn du es schon richtig hattest, ignoriere das.</span>') + '</div></div><div class="sc-bt">' + btnOnly + '</div>' + expl + '</div>';
+      }).join('') + '</div>';
     } else inner = 'Es wurden keine Fehler gefunden.';
     if (fb.rechtschreibung.length && fb.limitRs) inner += '<div class="muted">Es gibt vermutlich weitere Fehler. Lies deinen Text noch einmal durch' + (lang ? '.' : ' oder wähle «Ausführlich».') + '</div>';
     return inner;
@@ -945,7 +979,7 @@ function screen() {
 
   if (!LIVE) h += '<details class="card" id="sc-testd"' + (st.testOpen ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">Test mit echter KI (nur Vorschau)</summary>' +
     (typeof st.remaining === 'number' && !st.key ? '<p class="muted">Noch ' + st.remaining + ' Texte heute.</p>' : '') +
-    '<p class="muted">Stand des Schreibcoach-Codes: 20261204o (Marty statt KI in den Texten)</p>' +
+    '<p class="muted">Stand des Schreibcoach-Codes: 20261204p (kleine Buttons rechts, Pop-up mit Satz)</p>' +
     '<p class="muted">Ohne Key läuft die Anfrage über den Worker (Limit pro Gerät und Tag). Mit deinem Mistral-Key geht sie direkt von diesem Gerät an Mistral. Der Key bleibt nur in diesem Browser.</p>' +
     '<label class="sc-l" for="sc-key">Mistral-API-Key</label><input type="password" id="sc-key" autocomplete="off" value="' + E(st.key) + '" placeholder="Key einfügen">' +
     '<label class="sc-l" for="sc-mk">Modell für «Kurz» und «Erkläre mir das»</label><input type="text" id="sc-mk" value="' + E(st.modelKurz) + '">' +
@@ -1485,6 +1519,7 @@ function click(a, b, v) {
     case 'sc-clear': st.text = ''; st.prev = null; st.fromPhoto = false; st.photoOk = false; st.photo = ''; st.photoPdf = ''; resetResult(); render(); break;
     case 'sc-mark': selectMark(Number(v), false); break;
     case 'sc-show': selectMark(Number(v), true); break;
+    case 'sc-ctx': ctxPopup(Number(v)); break;
     case 'sc-mnav': stepMark(Number(v)); break;
     case 'sc-mexpl': { const m = st.marks && st.marks[Number(v)]; if (m && m.it) explain('m' + v, m.it); break; }
     case 'sc-filt': {
