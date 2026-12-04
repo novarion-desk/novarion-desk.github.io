@@ -186,7 +186,7 @@ function buildMessages(niveau, jahr, sorteId, text, modus, bereiche, part) {
     }
     if (stilB.length) {
       fields.push('  "bereiche": [ { "bereich": "' + stilB.join(' | ') + '", "status": "gut | teilweise | ausbaufaehig", "bewertung": "ein Satz", "hinweise": [ { "tipp": "konkreter Tipp", "stellen": ["kurzes wörtliches Zitat", "weiteres Zitat"] } ] } ]');
-      counts.push('Unter «bereiche» genau ein Eintrag pro genanntem Bereich (' + stilB.join(', ') + '), höchstens 3 Hinweise je Bereich. Nenne bei jedem Hinweis und bei «verbessern» 3–4 kurze wörtliche Beispielstellen aus dem Text, soweit es so viele gibt.');
+      counts.push('Unter «bereiche» genau ein Eintrag pro genanntem Bereich (' + stilB.join(', ') + '), höchstens 3 Hinweise je Bereich. Nenne bei jedem Hinweis und bei «verbessern» höchstens 2 kurze wörtliche Beispielstellen aus dem Text, nur wenn sie eindeutig passen.');
     }
   }
   if (!L.kurz && useRest) {
@@ -258,7 +258,7 @@ function buildMessages(niveau, jahr, sorteId, text, modus, bereiche, part) {
     'Schuljahr der Oberstufe: ' + jahr + '. ' + JAHR_HINWEIS[jahr],
     'Richtwert Länge: ' + n.laenge,
     'Textsorte: ' + s.name,
-    'Erwartete Zeitformen: ' + (ZEIT[s.id] || 'durchgehend dieselbe Zeitform'),
+    'Übliche Zeitformen der Textsorte (nur als Hinweis im Textsorten-Teil; ein Text, der konsequent in einer anderen Zeitform steht, hat dadurch keinen Fehler): ' + (ZEIT[s.id] || 'durchgehend dieselbe Zeitform'),
     'Merkmale der Textsorte:',
     merkmale,
     '',
@@ -927,7 +927,7 @@ function screen() {
   h += resultHtml();
 
   h += '<details class="card" id="sc-testd"' + (st.testOpen ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">Test mit echter KI (nur Vorschau)</summary>' +
-    '<p class="muted">Stand des Schreibcoach-Codes: 20261204k (Diagnose-Knopf, Zeitformen nur bei klarem Fehler, Duplikat-Absicherung)</p>' +
+    '<p class="muted">Stand des Schreibcoach-Codes: 20261204l (Zeitform des Textes bleibt, weniger Stil-Markierungen)</p>' +
     '<p class="muted">Ohne Key zeigt die Vorschau ein Beispiel-Feedback. Mit deinem Mistral-Key geht die Anfrage direkt von diesem Gerät an Mistral. Der Key bleibt nur in diesem Browser.</p>' +
     '<label class="sc-l" for="sc-key">Mistral-API-Key</label><input type="password" id="sc-key" autocomplete="off" value="' + E(st.key) + '" placeholder="Key einfügen">' +
     '<label class="sc-l" for="sc-mk">Modell für «Kurz» und «Erkläre mir das»</label><input type="text" id="sc-mk" value="' + E(st.modelKurz) + '">' +
@@ -1269,7 +1269,7 @@ async function runPipeline(model, text, mo, bereiche, usage) {
 
 /* ----- Methode «Korrekturtext + Vergleich»: Die KI schreibt den Text korrigiert neu, die App vergleicht und markiert die Unterschiede im Original. ----- */
 function korrSystem(sorteId) {
-  const z = ZEIT[sorteId] ? ' Erwartete Zeitform dieser Textsorte: ' + ZEIT[sorteId] + '.' : '';
+  const z = ' Behalte die Zeitform, die der Text selbst verwendet: Ein Text im Perfekt oder im Präsens bleibt im Perfekt oder im Präsens, du setzt NIE den ganzen Text oder einzelne Verben in eine andere Zeitform, auch nicht, wenn eine andere Zeitform für die Textsorte üblicher wäre. Ändere eine Zeitform nur, wenn sie mitten im Text eindeutig falsch gewechselt wird.';
   return 'Du bist Korrekturleser für Schweizer Hochdeutsch (Schweizer Rechtschreibung: «ss» statt «ß»). Du bekommst einen Schülertext. Gib den VOLLSTÄNDIGEN Text zurück, in dem du ALLE Fehler korrigiert hast: Rechtschreibung, Gross- und Kleinschreibung, das/dass, den/denn, Fall (Kasus, Genus, Artikel), Verbformen, Zeitformen (Tempus, aber nur wenn die Zeitform eindeutig falsch ist) und fehlende oder falsche Kommas. Gehe den Text Satz für Satz durch und übersieh nichts.' + z + ' WICHTIG: Ändere sonst NICHTS. Wenn mehrere Varianten richtig sind (zum Beispiel Präsens statt Präteritum in einer Erzählung, die sonst stimmig ist, oder eine andere erlaubte Wortstellung), lasse den Schülersatz unverändert. Keine Umformulierungen, keine Stilverbesserungen, keine anderen Wörter, keine Umstellungen, keine Ergänzungen oder Streichungen ausser für die Korrektur. Korrekte Stellen bleiben Zeichen für Zeichen gleich. Behalte Absätze und Zeilenumbrüche bei. Antworte NUR mit dem korrigierten Text, ohne Einleitung, ohne Anführungszeichen, ohne Kommentar.';
 }
 function tokenize(t) {
