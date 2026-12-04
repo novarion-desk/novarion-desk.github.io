@@ -607,7 +607,7 @@ const st = {
   jahr: 2, sorte: 'bericht', modus: null, fokus: [], text: '',
   fb: null, fbReal: false, meta: null, cmp: null, hadRs: false, fbModus: 'kurz',
   loading: false, err: '', expl: {}, explBusy: {}, explN: 0, items: [], ctx: null, prev: null,
-  bench: null, benchMethode: 'korr', benchSel: 'kurz', benchModels: 'mistral-small-2603, mistral-medium-latest, mistral-large-latest', key: '', modelKurz: 'mistral-small-2603', modelAusf: 'mistral-small-2603', testmode: true,
+  bench: null, benchMethode: 'korr', benchSel: 'kurz', benchModels: 'mistral-small-2603, mistral-medium-latest, mistral-large-latest', key: '', modelKurz: 'mistral-small-2603', modelAusf: 'mistral-medium-latest', testmode: true,
   fbText: '', fbNiv: '', marks: [], hide: {}, photo: '', photoPdf: '', photoMethod: 'ocr', modelFoto: 'mistral-small-2603', photoBusy: false, fromPhoto: false, photoOrig: '', photoOk: false, photoDemo: false
 };
 try { st.key = localStorage.getItem('tfd_key') || ''; } catch (e) {}
@@ -923,7 +923,7 @@ function screen() {
   h += resultHtml();
 
   h += '<details class="card" id="sc-testd"' + (st.testOpen ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">Test mit echter KI (nur Vorschau)</summary>' +
-    '<p class="muted">Stand des Schreibcoach-Codes: 20261204g (neue Methode im normalen Schreibcoach, keine Fehlerlimits, Testtext Badeplatz)</p>' +
+    '<p class="muted">Stand des Schreibcoach-Codes: 20261204h (Medium als Standard für Ausführlich)</p>' +
     '<p class="muted">Ohne Key zeigt die Vorschau ein Beispiel-Feedback. Mit deinem Mistral-Key geht die Anfrage direkt von diesem Gerät an Mistral. Der Key bleibt nur in diesem Browser.</p>' +
     '<label class="sc-l" for="sc-key">Mistral-API-Key</label><input type="password" id="sc-key" autocomplete="off" value="' + E(st.key) + '" placeholder="Key einfügen">' +
     '<label class="sc-l" for="sc-mk">Modell für «Kurz» und «Erkläre mir das»</label><input type="text" id="sc-mk" value="' + E(st.modelKurz) + '">' +
@@ -1462,10 +1462,10 @@ document.addEventListener('input', e => {
   if (!t || !t.id) return;
   if (t.id === 'sc-text') { st.text = t.value; const c = document.getElementById('sc-count'); if (c) { const w = countWords(st.text); c.textContent = w + ' Wörter' + (w > MAX_WOERTER ? ' (zu lang, höchstens ' + MAX_WOERTER + ')' : ''); } }
   else if (t.id === 'sc-key') st.key = t.value.trim();
-  else if (t.id === 'sc-mk') st.modelKurz = t.value.trim() || 'mistral-small-2603';
-  else if (t.id === 'sc-ma') st.modelAusf = t.value.trim() || 'mistral-small-2603';
+  else if (t.id === 'sc-mk') st.modelKurz = t.value.trim() || 'mistral-medium-latest';
+  else if (t.id === 'sc-ma') st.modelAusf = t.value.trim() || 'mistral-medium-latest';
   else if (t.id === 'sc-bm') st.benchModels = t.value;
-  else if (t.id === 'sc-mf') st.modelFoto = t.value.trim() || 'mistral-small-2603';
+  else if (t.id === 'sc-mf') st.modelFoto = t.value.trim() || 'mistral-medium-latest';
 });
 document.addEventListener('change', e => {
   const t = e.target;
