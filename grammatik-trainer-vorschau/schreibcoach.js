@@ -375,16 +375,16 @@ function cleanFeedback(fb, text, niveau, modus, bereiche) {
     const f = str(r && r.falsch), ri = str(r && r.richtig);
     const c = ctxOf(text, f, r);
     const art = str(r && r.art).toLowerCase();
-    const key = f + '|' + c;
+    const key = r && typeof r.off === 'number' ? 'o' + r.off : f + '|' + c;
     if (!f || !String(text).includes(f) || istScheinfehler(f, ri, str(r && r.regel), text) || dassArtikel(c, f) || (!c && /^(das|dass)$/i.test(f)) || seen.has(key)) { out.verworfen++; return; }
     seen.add(key);
-    const it = { falsch: f, richtig: ri, regel: str(r.regel), sicher: istSicher(r), ctx: c, art: art };
+    const it = { falsch: f, richtig: ri, regel: str(r.regel), sicher: istSicher(r), ctx: c, art: art, off: r && typeof r.off === 'number' ? r.off : null };
     it.alle = !(r && r.exakt) && (art === 'schreibung' || art === '') && !/^(das|dass)$/i.test(f) && f.toLowerCase() !== ri.toLowerCase();
-    if (!L.kurz && has('grammatik') && /^(verb|fall|zeit)/.test(art)) moved.push({ typ: art.indexOf('zeit') === 0 ? 'T' : 'Gr', stelle: f, korrektur: ri, hinweis: it.regel, sicher: it.sicher, kontext: c });
+    if (!L.kurz && has('grammatik') && /^(verb|fall|zeit)/.test(art)) moved.push({ typ: art.indexOf('zeit') === 0 ? 'T' : 'Gr', stelle: f, korrektur: ri, hinweis: it.regel, sicher: it.sicher, kontext: c, off: it.off });
     else out.rechtschreibung.push(it);
   });
   const pos = w => { const i = String(text).indexOf(w); return i < 0 ? 1e9 : i; };
-  out.rechtschreibung.sort((a, b) => pos(a.falsch) - pos(b.falsch));
+  out.rechtschreibung.sort((a, b) => (a.off != null ? a.off : pos(a.falsch)) - (b.off != null ? b.off : pos(b.falsch)));
   out.limitRs = out.rechtschreibung.length > L.maxFehler;
   out.rechtschreibung = out.rechtschreibung.slice(0, L.maxFehler);
   if (!L.kurz) {
@@ -398,12 +398,12 @@ function cleanFeedback(fb, text, niveau, modus, bereiche) {
       const stl = str(k && k.stelle), kor = str(k && k.korrektur);
       const kc = ctxOf(text, stl, k);
       const istMoved = moved.indexOf(k) !== -1;
-      if (!typ || bereiche.indexOf(TYP_BEREICH[typ]) === -1 || !stl || !kor || istScheinfehler(stl, kor, str(k && k.hinweis), text) || !String(text).includes(stl) || seenK.has(stl + '|' + kc) || dassArtikel(kc, stl)) return;
+      if (!typ || bereiche.indexOf(TYP_BEREICH[typ]) === -1 || !stl || !kor || istScheinfehler(stl, kor, str(k && k.hinweis), text) || !String(text).includes(stl) || seenK.has(k && typeof k.off === 'number' ? 'o' + k.off : stl + '|' + kc) || dassArtikel(kc, stl)) return;
       if (!istMoved && (rsKeys.has(stl + '|' + kc) || (!kc && rsKeys.has(stl)) || movedStel.has(stl))) return;
-      seenK.add(stl + '|' + kc);
-      out.korrekturen.push({ typ: typ, stelle: stl, korrektur: kor, hinweis: str(k.hinweis), sicher: istSicher(k), ctx: kc });
+      seenK.add(k && typeof k.off === 'number' ? 'o' + k.off : stl + '|' + kc);
+      out.korrekturen.push({ typ: typ, stelle: stl, korrektur: kor, hinweis: str(k.hinweis), sicher: istSicher(k), ctx: kc, off: k && typeof k.off === 'number' ? k.off : null });
     });
-    out.korrekturen.sort((a, b) => pos(a.stelle) - pos(b.stelle));
+    out.korrekturen.sort((a, b) => (a.off != null ? a.off : pos(a.stelle)) - (b.off != null ? b.off : pos(b.stelle)));
     out.limitK = out.korrekturen.length > L.maxKorr;
     out.korrekturen = out.korrekturen.slice(0, L.maxKorr);
   }
@@ -923,7 +923,7 @@ function screen() {
   h += resultHtml();
 
   h += '<details class="card" id="sc-testd"' + (st.testOpen ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">Test mit echter KI (nur Vorschau)</summary>' +
-    '<p class="muted">Stand des Schreibcoach-Codes: 20261204i (Medium als Standard, Schülertext Uniform mit 87 Fehlern)</p>' +
+    '<p class="muted">Stand des Schreibcoach-Codes: 20261204j (Wort für Wort getrennt, feste Reihenfolge, bessere Regeln)</p>' +
     '<p class="muted">Ohne Key zeigt die Vorschau ein Beispiel-Feedback. Mit deinem Mistral-Key geht die Anfrage direkt von diesem Gerät an Mistral. Der Key bleibt nur in diesem Browser.</p>' +
     '<label class="sc-l" for="sc-key">Mistral-API-Key</label><input type="password" id="sc-key" autocomplete="off" value="' + E(st.key) + '" placeholder="Key einfügen">' +
     '<label class="sc-l" for="sc-mk">Modell für «Kurz» und «Erkläre mir das»</label><input type="text" id="sc-mk" value="' + E(st.modelKurz) + '">' +
@@ -933,7 +933,7 @@ function screen() {
     '<h4 style="margin:1.2rem 0 .3rem">Modell-Vergleich</h4>' +
     '<p class="muted">Prüft einen festen Testtext (' + benchN().words + ' Wörter, ' + benchN().total + ' eingebaute Fehler, ' + benchN().traps + ' korrekte Fallen) mit jedem Modell und zählt: gefunden, richtig eingeordnet, falsch markiert. Die langen Texte dienen als Belastungstest.</p>' +
     '<label class="sc-l" for="sc-bmeth">Methode</label><select id="sc-bmeth"><option value="korr"' + (st.benchMethode !== 'liste' ? ' selected' : '') + '>Korrekturtext + Vergleich (neu)</option><option value="liste"' + (st.benchMethode === 'liste' ? ' selected' : '') + '>Fehlerliste (bisher)</option></select>' +
-    '<label class="sc-l" for="sc-bsel">Testtext</label><select id="sc-bsel"><option value="kurz"' + (st.benchSel === 'kurz' ? ' selected' : '') + '>Kurz (ca. 280 Wörter, 26 Fehler)</option><option value="lang"' + (st.benchSel === 'lang' ? ' selected' : '') + '>Lang (ca. 750 Wörter, 52 Fehler)</option><option value="wander"' + (st.benchSel === 'wander' ? ' selected' : '') + '>Bericht Wandertag (ca. 550 Wörter, 54 Fehler)</option><option value="beschr"' + (st.benchSel === 'beschr' ? ' selected' : '') + '>Beschreibung Badeplatz (ca. 480 Wörter, 54 Fehler)</option><option value="schueler"' + (st.benchSel === 'schueler' ? ' selected' : '') + '>Schülertext Uniform (457 Wörter, 87 Fehler)</option></select>' +
+    '<label class="sc-l" for="sc-bsel">Testtext</label><select id="sc-bsel"><option value="kurz"' + (st.benchSel === 'kurz' ? ' selected' : '') + '>Kurz (ca. 280 Wörter, 26 Fehler)</option><option value="lang"' + (st.benchSel === 'lang' ? ' selected' : '') + '>Lang (ca. 750 Wörter, 52 Fehler)</option><option value="wander"' + (st.benchSel === 'wander' ? ' selected' : '') + '>Bericht Wandertag (ca. 550 Wörter, 54 Fehler)</option><option value="beschr"' + (st.benchSel === 'beschr' ? ' selected' : '') + '>Beschreibung Badeplatz (ca. 480 Wörter, 54 Fehler)</option><option value="schueler"' + (st.benchSel === 'schueler' ? ' selected' : '') + '>Schülertext Uniform (457 Wörter, 86 Fehler)</option></select>' +
     '<label class="sc-l" for="sc-bm">Modelle (mit Komma getrennt)</label><input type="text" id="sc-bm" value="' + E(st.benchModels) + '">' +
     '<div class="sc-row"><button type="button" class="btn primary" data-a="sc-bench"' + (st.bench && st.bench.running ? ' disabled' : '') + '>' + (st.bench && st.bench.running ? 'Läuft …' : 'Vergleich starten') + '</button> <button type="button" class="btn sm" data-a="sc-benchtext">Testtext ins Textfeld setzen</button></div>' + benchHtml() + '</details>';
   h += '</div>';
@@ -1141,7 +1141,7 @@ const BENCH_SCHUELER = [
   'Für Uniformen [[sprechen|spricht|verbform]] zuerst die Gleichheit. Wenn alle Kinder die gleichen Kleider [[tragen|tragen,|komma]] [[Spielt|spielt|gross_klein]] es keine Rolle mehr. Niemand muss sich dann wegen [[Markenkleider|Markenkleidern|fall]] schämen. Ausserdem [[spart|sparen|verbform]] die Eltern Zeit, weil die Kinder nicht lange [[Überlegen|überlegen|gross_klein]] müssen. Ein weiterer Vorteil [[ist|ist,|komma]] [[das|dass|dass]] sich die Schüler besser auf den Unterricht konzentrieren können.',
   'Dagegen möchten Jugendliche [[ihre eigenen Stil|ihren eigenen Stil|fall]] zeigen und sich [[Ausdrücken|ausdrücken|gross_klein]]. Eine Uniform nimmt ihnen diese Möglichkeit, [[wass|was|schreibung]] viele als ungerecht empfinden. Ausserdem [[koste|kosten|verbform]] Uniformen viel [[Gelt|Geld|schreibung]]. Mein Cousin [[ging|geht|zeit]] in England zur Schule und [[sagt|sagt,|komma]] [[das|dass|dass]] er [[sein|seine|fall]] Uniform jeden Tag [[verfluchte|verflucht|zeit]].',
   'Ein anderes Argument [[betrift|betrifft|schreibung]] die Sicherheit. Mit Uniformen [[erkent|erkennt|schreibung]] man sofort, wer zur Schule gehört und wer nicht. Das [[kan|kann|schreibung]] bei Ausflügen helfen, [[wen|wenn|schreibung]] ein Kind [[verlohren|verloren|schreibung]] geht. Allerdings [[sieht|sehen|verbform]] Uniformen oft [[Komisch|komisch|gross_klein]] aus.',
-  'In einer Kleiderordnung [[steht|stehen|verbform]] zum Beispiel, [[das|dass|dass]] zu kurze Hosen und Kleider mit [[Aufschrifften|Aufschriften|schreibung]] nicht erlaubt sind. Die Lehrpersonen [[Kontrolieren|kontrollieren|schreibung]] das selten, [[desshalb|deshalb|schreibung]] halten sich viele nicht daran. Ich [[finde|finde,|komma]] man sollte die Regeln gemeinsam mit [[die Schüler|den Schülern|fall]] festlegen. Dann [[Akzeptieren|akzeptieren|gross_klein]] sie die Regeln [[Besser|besser|gross_klein]] und [[Fühlen|fühlen|gross_klein]] sich ernst genommen.',
+  'In einer Kleiderordnung steht zum Beispiel, [[das|dass|dass]] zu kurze Hosen und Kleider mit [[Aufschrifften|Aufschriften|schreibung]] nicht erlaubt sind. Die Lehrpersonen [[Kontrolieren|kontrollieren|schreibung]] das selten, [[desshalb|deshalb|schreibung]] halten sich viele nicht daran. Ich [[finde|finde,|komma]] man sollte die Regeln gemeinsam mit [[die Schüler|den Schülern|fall]] festlegen. Dann [[Akzeptieren|akzeptieren|gross_klein]] sie die Regeln [[Besser|besser|gross_klein]] und [[Fühlen|fühlen|gross_klein]] sich ernst genommen.',
   'Letztes Jahr [[besuchen|besuchten|zeit]] wir eine Schule in Schottland. Dort [[tragen|trugen|zeit]] alle Kinder Pullover, und niemand [[beschwert|beschwerte|zeit]] sich. Eine Schülerin [[erzälte|erzählte|schreibung]] mir, [[das|dass|dass]] sie die Uniform praktisch findet. Wir [[sind|waren|zeit]] beeindruckt. Danach [[Fuhren|fuhren|gross_klein]] wir nach [[Edinburg|Edinburgh|schreibung]].',
   'Manche Eltern [[sagen|sagen,|komma]] [[das|dass|dass]] Uniformen den Alltag erleichtern. Andere [[fürchten|fürchten,|komma]] [[das|dass|dass]] ihre Kinder weniger selbstständig werden. Ich habe mit [[meine Mutter|meiner Mutter|fall]] über das Thema gesprochen. Sie [[meint|meint,|komma]] [[das|dass|dass]] man beides ausprobieren [[solte|sollte|schreibung]], bevor man [[entscheided|entscheidet|schreibung]].',
   'In unserer Klasse [[ist|sind|verbform]] die Meinungen geteilt. Die einen wollen [[einen Uniform|eine Uniform|fall]], die anderen lehnen sie ab. Der Lehrer [[fragt|fragte|zeit]] uns gestern. Ich [[melte|meldete|schreibung]] mich sofort. Gestern [[sprechen|sprachen|zeit]] wir lange über das Thema. Die Mehrheit [[stimten|stimmte|schreibung]] gegen eine Uniform, weil [[jeden|jeder|fall]] selbst entscheiden möchte. Die [[Schüler|Schüler,|komma]] die dagegen [[waren|waren,|komma]] hatten Argumente. Nach der [[Diskusion|Diskussion|schreibung]] gefällt [[mich|mir|fall]] das [[Ergebniss|Ergebnis|schreibung]] sehr gut.',
@@ -1303,7 +1303,13 @@ function korrItems(text, corrected) {
     while (ed.a1 > ed.a0 && ed.b1 - ed.b0 > 1 && isP(last().w)) { tail.unshift({ a0: ed.a1, a1: ed.a1, b0: ed.b1 - 1, b1: ed.b1 }); ed = { a0: ed.a0, a1: ed.a1, b0: ed.b0, b1: ed.b1 - 1 }; }
     split.push(ed); tail.forEach(t => split.push(t));
   });
+  const expanded = [];
   split.forEach(ed => {
+    const n = ed.a1 - ed.a0;
+    if (n >= 2 && n === ed.b1 - ed.b0) { for (let k = 0; k < n; k++) expanded.push({ a0: ed.a0 + k, a1: ed.a0 + k + 1, b0: ed.b0 + k, b1: ed.b0 + k + 1 }); }
+    else expanded.push(ed);
+  });
+  expanded.forEach(ed => {
     const dels = ta.slice(ed.a0, ed.a1), ins = tb.slice(ed.b0, ed.b1);
     if (dels.length > 6 || ins.length > 8) { zuGross++; return; }
     const insTxt = ins.length ? corrected.slice(ins[0].s, ins[ins.length - 1].e) : '';
@@ -1321,13 +1327,13 @@ function korrItems(text, corrected) {
       richtig = ins.every(d => isP(d.w)) ? prev.w + insTxt : prev.w + ' ' + insTxt;
     }
     const kontext = text.slice(ta[Math.max(0, from - 1)].s, ta[Math.min(ta.length - 1, to + 1)].e);
-    items.push({ falsch: falsch, richtig: richtig, kontext: kontext });
+    items.push({ falsch: falsch, richtig: richtig, kontext: kontext, off: ta[from].s });
   });
   return { items: items, zuGross: zuGross };
 }
 const KORR_ARTEN = ['schreibung', 'gross_klein', 'dass', 'verbform', 'fall', 'zeit', 'komma', 'stil'];
 async function korrKlassifiziere(model, items, usage) {
-  const sys = 'Du ordnest Korrekturen in einem Schülertext ein. Für jede Korrektur gibst du die Art und eine kurze Regel. Arten: schreibung (Rechtschreibung, Buchstaben, auch Verwechslungen wie viel/fiel oder den/denn), gross_klein, dass (das/dass), verbform (falsche Verbform, falsches Verb oder Übereinstimmung Subjekt-Verb, z. B. «rennte → rannte», «Schüler hat → haben»), fall (Kasus, Genus oder Artikel, z. B. «mit dem Kinder → mit den Kindern»), zeit (falsche Zeitform), komma (Satzzeichen), stil (nur Stil oder Wortwahl, kein echter Fehler). Antworte als JSON: {"eintraege":[{"i":0,"art":"schreibung","regel":"höchstens 12 Wörter"}]}';
+  const sys = 'Du ordnest Korrekturen in einem Schülertext ein. Für jede Korrektur gibst du die Art und eine kurze Regel. Arten: schreibung (Rechtschreibung, Buchstaben, auch Verwechslungen wie viel/fiel oder den/denn), gross_klein, dass (das/dass), verbform (falsche Verbform, falsches Verb oder Übereinstimmung Subjekt-Verb, z. B. «rennte → rannte», «Schüler hat → haben»), fall (Kasus, Genus oder Artikel, z. B. «mit dem Kinder → mit den Kindern»), zeit (falsche Zeitform), komma (Satzzeichen), stil (nur Stil oder Wortwahl, kein echter Fehler). Antworte als JSON: {"eintraege":[{"i":0,"art":"schreibung","regel":"die Regel in einfachen Worten"}]}. Die «regel» ist eine kurze, richtige Erklärung in höchstens 12 Wörtern, die zur Korrektur passt, zum Beispiel «Nach «mit» steht der Dativ.» oder «dass-Satz: Ersatzprobe dieses/welches geht nicht.» oder «Nach «gestern» steht die Vergangenheit.». Schreibe nie nur den Satz ab und nenne keine Regel, die nicht stimmt.';
   const out = {}; const batches = [];
   for (let i = 0; i < items.length; i += 30) batches.push(items.slice(i, i + 30).map((x, k) => ({ i: i + k, falsch: x.falsch, richtig: x.richtig, kontext: x.kontext })));
   const res = await Promise.all(batches.map((b, bi) => sleep(bi * 300).then(async () => {
@@ -1353,6 +1359,10 @@ async function runPipelineKorr(model, text, mo, bereiche, usage, opt) {
   const restJob = (opt && opt.ohneRest) ? Promise.resolve(null) : askPart(model, { g: 'rest', p: 'rest', tok: 5000, name: 'Inhalt, Satzbau, Wortwahl und Stil', temp: 0.2 }, text, mo, bereiche, usage).catch(e => { throw e; });
   const [korr, rest] = await Promise.all([jobs[0], restJob]);
   const parsed = rest ? Object.assign({}, rest) : {};
+  const fehlerB = ['rechtschreibung', 'grammatik'];
+  const ohneStelle = o => { if (o && typeof o === 'object') { delete o.stelle; delete o.stellen; } return o; };
+  if (parsed.verbessern) parsed.verbessern = arr(parsed.verbessern).map(v => fehlerB.indexOf(String(v && v.bereich)) !== -1 ? ohneStelle(v) : v);
+  if (parsed.bereiche) parsed.bereiche = arr(parsed.bereiche).map(b => { if (b && fehlerB.indexOf(String(b.bereich)) !== -1) arr(b.hinweise).forEach(ohneStelle); return b; });
   const { items, zuGross } = needKorr ? korrItems(text, korr) : { items: [], zuGross: 0 };
   const kl = await korrKlassifiziere(model, items, usage);
   const rs = [], gr = []; let stil = 0, ohneArt = 0;
@@ -1364,8 +1374,8 @@ async function runPipelineKorr(model, text, mo, bereiche, usage, opt) {
     else if (lo(it.falsch) === lo(it.richtig)) art = 'gross_klein';
     if (KORR_ARTEN.indexOf(art) === -1) { art = 'schreibung'; ohneArt++; }
     if (art === 'stil') { stil++; return; }
-    if (art === 'komma') gr.push({ typ: 'Z', stelle: it.falsch, kontext: it.kontext, korrektur: it.richtig, hinweis: regel || 'Komma', sicher: true });
-    else rs.push({ falsch: it.falsch, kontext: it.kontext, richtig: it.richtig, art: art, regel: regel, sicher: true, exakt: true });
+    if (art === 'komma') gr.push({ typ: 'Z', stelle: it.falsch, kontext: it.kontext, korrektur: it.richtig, hinweis: regel || 'Komma', sicher: true, off: it.off });
+    else rs.push({ falsch: it.falsch, kontext: it.kontext, richtig: it.richtig, art: art, regel: regel, sicher: true, exakt: true, off: it.off });
   });
   if (bereiche.indexOf('rechtschreibung') !== -1) parsed.rechtschreibung = rs;
   if (bereiche.indexOf('grammatik') !== -1) parsed.korrekturen = gr;
