@@ -923,7 +923,7 @@ function screen() {
   h += resultHtml();
 
   h += '<details class="card" id="sc-testd"' + (st.testOpen ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">Test mit echter KI (nur Vorschau)</summary>' +
-    '<p class="muted">Stand des Schreibcoach-Codes: 20261204c (Textabschnitte, Kontext-Markierung, Modell-Vergleich, Bericht Wandertag)</p>' +
+    '<p class="muted">Stand des Schreibcoach-Codes: 20261204d (Textabschnitte, Kontext-Markierung, Modell-Vergleich mit Teilanfragen-Anzeige)</p>' +
     '<p class="muted">Ohne Key zeigt die Vorschau ein Beispiel-Feedback. Mit deinem Mistral-Key geht die Anfrage direkt von diesem Gerät an Mistral. Der Key bleibt nur in diesem Browser.</p>' +
     '<label class="sc-l" for="sc-key">Mistral-API-Key</label><input type="password" id="sc-key" autocomplete="off" value="' + E(st.key) + '" placeholder="Key einfügen">' +
     '<label class="sc-l" for="sc-mk">Modell für «Kurz» und «Erkläre mir das»</label><input type="text" id="sc-mk" value="' + E(st.modelKurz) + '">' +
@@ -1166,13 +1166,13 @@ async function runBench() {
     st.bench.status = 'Prüfe ' + model + ' (' + (i + 1) + '/' + modelle.length + ') …'; render();
     const t0 = Date.now(); const usage = { prompt_tokens: 0, completion_tokens: 0 };
     try {
-      const saveSorte = st.sorte; st.sorte = 'eroerterung_dialektisch';
+      const saveSorte = st.sorte; st.sorte = st.benchSel === 'wander' ? 'bericht' : 'eroerterung_dialektisch';
       let pl;
       try { pl = await runPipeline(model, B.text, 'ausfuehrlich', bereiche, usage); } finally { st.sorte = saveSorte; }
       const fb = cleanFeedback(pl.parsed, B.text, S.niv, 'ausfuehrlich', bereiche);
       const sc = benchScore(B.text, B.gold, B.traps, fb);
       const c = estimateCost(model, usage);
-      st.bench.rows.push({ model: model, s: Math.round((Date.now() - t0) / 1000), usd: c ? c.usd : null, sc: sc, teil: pl.teilFehler });
+      st.bench.rows.push({ model: model, s: Math.round((Date.now() - t0) / 1000), usd: c ? c.usd : null, sc: sc, teil: pl.teilFehler, diag: pl.diag, roh: pl.roh, nach: arr(fb.rechtschreibung).length + arr(fb.korrekturen).length });
     } catch (e) {
       st.bench.rows.push({ model: model, s: Math.round((Date.now() - t0) / 1000), err: e.message || String(e) });
     }
@@ -1188,7 +1188,7 @@ function benchHtml() {
       ? '<tr><td>' + E(r.model) + '</td><td colspan="5" class="sc-falsch">' + E(r.err) + '</td></tr>'
       : '<tr><td>' + E(r.model) + '</td><td>' + r.s + ' s</td><td>' + (r.usd == null ? '–' : (r.usd * 100).toFixed(1) + ' Rp.') + '</td><td><b>' + r.sc.found + ' / ' + r.sc.total + '</b></td><td>' + r.sc.richtigTyp + ' / ' + r.sc.found + '</td><td>' + r.sc.falle.length + ' in Fallen, ' + r.sc.extra.length + ' zusätzlich</td></tr>').join('') + '</table>';
     b.rows.forEach(r => { if (r.err) return;
-      h += '<details><summary>' + E(r.model) + ': Details</summary><p><b>Übersehen:</b> ' + E(r.sc.missed.join('; ') || '–') + '</p><p><b>Falsch markiert (korrekte Stellen):</b> ' + E(r.sc.falle.join('; ') || '–') + '</p><p><b>Zusätzliche Markierungen (bitte prüfen, evtl. echte Fehler):</b> ' + E(r.sc.extra.join('; ') || '–') + '</p>' + (r.teil && r.teil.length ? '<p class="sc-falsch">Teil fehlgeschlagen: ' + E(r.teil.join(', ')) + '</p>' : '') + '</details>'; });
+      h += '<details><summary>' + E(r.model) + ': Details</summary><p><b>Teilanfragen:</b> ' + E((r.diag || []).map(d => d.name.replace('Grammatik, Zeichensetzung und Zeitform', 'Gramm.').replace('Inhalt, Satzbau, Wortwahl und Stil', 'Inhalt') + ': ' + (d.ok ? d.n + ' Einträge' : 'FEHLGESCHLAGEN')).join(' · ') || '–') + '</p><p><b>Einträge der KI (Rechtschreibung + Grammatik):</b> ' + (r.roh == null ? '–' : r.roh) + ', nach den Filtern der App: ' + (r.nach == null ? '–' : r.nach) + '</p><p><b>Übersehen:</b> ' + E(r.sc.missed.join('; ') || '–') + '</p><p><b>Falsch markiert (korrekte Stellen):</b> ' + E(r.sc.falle.join('; ') || '–') + '</p><p><b>Zusätzliche Markierungen (bitte prüfen, evtl. echte Fehler):</b> ' + E(r.sc.extra.join('; ') || '–') + '</p>' + (r.teil && r.teil.length ? '<p class="sc-falsch">Teil fehlgeschlagen: ' + E(r.teil.join(', ')) + '</p>' : '') + '</details>'; });
   }
   return h;
 }
@@ -1224,8 +1224,9 @@ async function runPipeline(model, text, mo, bereiche, usage) {
   const res = await Promise.all(jobs.map((j, i) => sleep(i * 300).then(() => askPart(model, j, j.text, mo, bereiche, usage))
     .then(o => ({ j: j, o: o })).catch(e => ({ j: j, err: e }))));
   const parsed = {}; const teilFehler = []; const okRs = [], okGr = [], gesRs = [];
-  const rs = [], gr = [];
+  const rs = [], gr = []; const diag = [];
   res.forEach(x => {
+    diag.push({ name: x.j.name, g: x.j.g, ok: !x.err, n: x.err ? 0 : (x.j.g === 'rs' ? arr(x.o.rechtschreibung).length : x.j.g === 'gr' ? arr(x.o.korrekturen).length : arr(x.o.korrekturen).length + arr(x.o.rechtschreibung).length) });
     if (x.j.g === 'rs') gesRs.push(1);
     if (x.err) { if (x.j.g === 'rest') throw x.err; const nm = x.j.g === 'rs' ? 'Rechtschreibung' : 'Grammatik, Zeichensetzung und Zeitform'; if (teilFehler.indexOf(nm) === -1) teilFehler.push(nm); return; }
     if (x.j.g === 'rest') Object.assign(parsed, x.o);
@@ -1234,7 +1235,7 @@ async function runPipeline(model, text, mo, bereiche, usage) {
   });
   if (hasRs && okRs.length) parsed.rechtschreibung = rs;
   if (hasGr && okGr.length) parsed.korrekturen = gr;
-  return { parsed: parsed, teilFehler: teilFehler, rsAlleFehl: hasRs && !okRs.length };
+  return { parsed: parsed, teilFehler: teilFehler, rsAlleFehl: hasRs && !okRs.length, diag: diag, roh: rs.length + gr.length };
 }
 
 async function go() {
