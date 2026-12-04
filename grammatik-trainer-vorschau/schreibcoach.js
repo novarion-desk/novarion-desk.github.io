@@ -621,7 +621,7 @@ async function callW(step, extra) {
     return { content: String((j && j.content) || ''), usage: null, finish: (j && j.finish) || '' };
   } finally { clearTimeout(timer); }
 }
-const KI_HINWEIS = 'Dieses Feedback wurde von einer KI erstellt. Sie kann sich irren und übersieht manchmal Fehler. Lies deinen Text selbst noch einmal durch und entscheide, was du übernimmst.';
+const KI_HINWEIS = 'Dieses Feedback kommt von Marty. Marty kann sich irren und übersieht manchmal Fehler. Lies deinen Text selbst noch einmal durch und entscheide, was du übernimmst.';
 
 const st = {
   jahr: 2, sorte: 'bericht', modus: null, fokus: [], text: '',
@@ -930,7 +930,7 @@ function screen() {
     (st.photo ? (st.photoPdf ? '<div style="margin:.5rem 0">📄 ' + E(st.photoPdf) + ' (wird automatisch mit OCR gelesen)</div>' : '<img src="' + st.photo + '" alt="Foto des handgeschriebenen Textes">') +
       (st.key && !st.photoPdf ? '<label class="sc-l" for="sc-pm">Abschrift erstellen mit</label><select id="sc-pm"><option value="ocr"' + (st.photoMethod === 'ocr' ? ' selected' : '') + '>Mistral OCR (mistral-ocr-latest)</option><option value="chat"' + (st.photoMethod === 'chat' ? ' selected' : '') + '>Chat-Modell mit Bild</option></select>' : '<div class="muted">Ohne Key zeigt die Vorschau eine Beispiel-Abschrift.</div>') +
       '<div class="sc-row"><span class="muted">' + Math.round(st.photo.length * 0.75 / 1024) + ' KB</span><button type="button" class="btn primary" data-a="sc-transcribe"' + (st.photoBusy ? ' disabled' : '') + '>' + (st.photoBusy ? 'Einen Moment …' : 'Abschrift erstellen') + '</button></div>' : '') +
-    (st.fromPhoto ? '<div class="sc-hint"><b>Abschrift prüfen:</b> Vergleiche mit dem Foto. Korrigiere nur Stellen, die die KI falsch <i>gelesen</i> hat. Deine eigenen Rechtschreibfehler lässt du stehen, sonst kann ich sie nicht finden. <span class="muted">[?] = nicht lesbar.</span>' +
+    (st.fromPhoto ? '<div class="sc-hint"><b>Abschrift prüfen:</b> Vergleiche mit dem Foto. Korrigiere nur Stellen, die Marty falsch <i>gelesen</i> hat. Deine eigenen Rechtschreibfehler lässt du stehen, sonst kann ich sie nicht finden. <span class="muted">[?] = nicht lesbar.</span>' +
       (st.photoDemo ? '<div class="muted" style="margin-top:.3rem">Vorschau: Das ist eine Beispiel-Abschrift, nicht dein Foto.</div>' : '') +
       '<div style="margin-top:.5rem"><label><input type="checkbox" id="sc-ok"' + (st.photoOk ? ' checked' : '') + '> Die Abschrift stimmt mit meinem Text überein.</label></div></div>' : '') +
     '</div>' +
@@ -945,7 +945,7 @@ function screen() {
 
   if (!LIVE) h += '<details class="card" id="sc-testd"' + (st.testOpen ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">Test mit echter KI (nur Vorschau)</summary>' +
     (typeof st.remaining === 'number' && !st.key ? '<p class="muted">Noch ' + st.remaining + ' Texte heute.</p>' : '') +
-    '<p class="muted">Stand des Schreibcoach-Codes: 20261204n (Worker-Anbindung: ohne Key über tc-ki-proxy)</p>' +
+    '<p class="muted">Stand des Schreibcoach-Codes: 20261204o (Marty statt KI in den Texten)</p>' +
     '<p class="muted">Ohne Key läuft die Anfrage über den Worker (Limit pro Gerät und Tag). Mit deinem Mistral-Key geht sie direkt von diesem Gerät an Mistral. Der Key bleibt nur in diesem Browser.</p>' +
     '<label class="sc-l" for="sc-key">Mistral-API-Key</label><input type="password" id="sc-key" autocomplete="off" value="' + E(st.key) + '" placeholder="Key einfügen">' +
     '<label class="sc-l" for="sc-mk">Modell für «Kurz» und «Erkläre mir das»</label><input type="text" id="sc-mk" value="' + E(st.modelKurz) + '">' +
