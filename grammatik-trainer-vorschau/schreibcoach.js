@@ -9,9 +9,9 @@ const MAX_ERKLAERUNGEN = 6;
 
 // Zürcher Sekundarstufe: A = höchste, B = mittlere, C = grundlegende Ansprüche
 const NIVEAUS = {
-  A: { name: 'A', hinweis: 'A = höchste Ansprüche', laenge: 'ca. 300–400 Wörter', anspruch: 'Höchste Ansprüche (Sek A). Erwarte differenzierten Wortschatz, abwechslungsreiche und auch komplexere Sätze sowie sichere Rechtschreibung und Zeichensetzung.', ton: 'Du darfst differenziert und mit Fachbegriffen formulieren.', maxTipps: 3, maxFehler: 25, maxKorr: 20, modus: 'ausfuehrlich' },
-  B: { name: 'B', hinweis: 'B = mittlere Ansprüche', laenge: 'ca. 200–300 Wörter', anspruch: 'Mittlere Ansprüche (Sek B). Erwarte klare, abwechslungsreiche Sätze, passende Verbindungswörter und einigermassen sichere Rechtschreibung.', ton: 'Schreibe das Feedback in klarer, einfacher Sprache.', maxTipps: 3, maxFehler: 20, maxKorr: 15, modus: 'kurz' },
-  C: { name: 'C', hinweis: 'C = grundlegende Ansprüche', laenge: 'ca. 120–200 Wörter', anspruch: 'Grundlegende Ansprüche (Sek C). Einfache, klare Sätze genügen. Beurteile mild und konzentriere dich auf das Wichtigste.', ton: 'Schreibe das Feedback in sehr einfacher, kurzer Sprache (kurze Sätze, keine Fachbegriffe ohne Erklärung).', maxTipps: 2, maxFehler: 12, maxKorr: 10, modus: 'kurz' }
+  A: { name: 'A', hinweis: 'A = höchste Ansprüche', laenge: 'ca. 300–400 Wörter', anspruch: 'Höchste Ansprüche (Sek A). Erwarte differenzierten Wortschatz, abwechslungsreiche und auch komplexere Sätze sowie sichere Rechtschreibung und Zeichensetzung.', ton: 'Du darfst differenziert und mit Fachbegriffen formulieren.', maxTipps: 3, maxFehler: 999, maxKorr: 999, modus: 'ausfuehrlich' },
+  B: { name: 'B', hinweis: 'B = mittlere Ansprüche', laenge: 'ca. 200–300 Wörter', anspruch: 'Mittlere Ansprüche (Sek B). Erwarte klare, abwechslungsreiche Sätze, passende Verbindungswörter und einigermassen sichere Rechtschreibung.', ton: 'Schreibe das Feedback in klarer, einfacher Sprache.', maxTipps: 3, maxFehler: 999, maxKorr: 999, modus: 'kurz' },
+  C: { name: 'C', hinweis: 'C = grundlegende Ansprüche', laenge: 'ca. 120–200 Wörter', anspruch: 'Grundlegende Ansprüche (Sek C). Einfache, klare Sätze genügen. Beurteile mild und konzentriere dich auf das Wichtigste.', ton: 'Schreibe das Feedback in sehr einfacher, kurzer Sprache (kurze Sätze, keine Fachbegriffe ohne Erklärung).', maxTipps: 2, maxFehler: 999, maxKorr: 999, modus: 'kurz' }
 };
 
 const JAHR_HINWEIS = {
@@ -923,7 +923,7 @@ function screen() {
   h += resultHtml();
 
   h += '<details class="card" id="sc-testd"' + (st.testOpen ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">Test mit echter KI (nur Vorschau)</summary>' +
-    '<p class="muted">Stand des Schreibcoach-Codes: 20261204f (Korrekturtext + Vergleich: Kommas getrennt, Einzelmarkierung)</p>' +
+    '<p class="muted">Stand des Schreibcoach-Codes: 20261204g (neue Methode im normalen Schreibcoach, keine Fehlerlimits, Testtext Badeplatz)</p>' +
     '<p class="muted">Ohne Key zeigt die Vorschau ein Beispiel-Feedback. Mit deinem Mistral-Key geht die Anfrage direkt von diesem Gerät an Mistral. Der Key bleibt nur in diesem Browser.</p>' +
     '<label class="sc-l" for="sc-key">Mistral-API-Key</label><input type="password" id="sc-key" autocomplete="off" value="' + E(st.key) + '" placeholder="Key einfügen">' +
     '<label class="sc-l" for="sc-mk">Modell für «Kurz» und «Erkläre mir das»</label><input type="text" id="sc-mk" value="' + E(st.modelKurz) + '">' +
@@ -933,7 +933,7 @@ function screen() {
     '<h4 style="margin:1.2rem 0 .3rem">Modell-Vergleich</h4>' +
     '<p class="muted">Prüft einen festen Testtext (' + benchN().words + ' Wörter, ' + benchN().total + ' eingebaute Fehler, ' + benchN().traps + ' korrekte Fallen) mit jedem Modell und zählt: gefunden, richtig eingeordnet, falsch markiert. Die langen Texte dienen als Belastungstest.</p>' +
     '<label class="sc-l" for="sc-bmeth">Methode</label><select id="sc-bmeth"><option value="korr"' + (st.benchMethode !== 'liste' ? ' selected' : '') + '>Korrekturtext + Vergleich (neu)</option><option value="liste"' + (st.benchMethode === 'liste' ? ' selected' : '') + '>Fehlerliste (bisher)</option></select>' +
-    '<label class="sc-l" for="sc-bsel">Testtext</label><select id="sc-bsel"><option value="kurz"' + (st.benchSel === 'kurz' ? ' selected' : '') + '>Kurz (ca. 280 Wörter, 26 Fehler)</option><option value="lang"' + (st.benchSel === 'lang' ? ' selected' : '') + '>Lang (ca. 750 Wörter, 52 Fehler)</option><option value="wander"' + (st.benchSel === 'wander' ? ' selected' : '') + '>Bericht Wandertag (ca. 550 Wörter, 54 Fehler)</option></select>' +
+    '<label class="sc-l" for="sc-bsel">Testtext</label><select id="sc-bsel"><option value="kurz"' + (st.benchSel === 'kurz' ? ' selected' : '') + '>Kurz (ca. 280 Wörter, 26 Fehler)</option><option value="lang"' + (st.benchSel === 'lang' ? ' selected' : '') + '>Lang (ca. 750 Wörter, 52 Fehler)</option><option value="wander"' + (st.benchSel === 'wander' ? ' selected' : '') + '>Bericht Wandertag (ca. 550 Wörter, 54 Fehler)</option><option value="beschr"' + (st.benchSel === 'beschr' ? ' selected' : '') + '>Beschreibung Badeplatz (ca. 480 Wörter, 54 Fehler)</option></select>' +
     '<label class="sc-l" for="sc-bm">Modelle (mit Komma getrennt)</label><input type="text" id="sc-bm" value="' + E(st.benchModels) + '">' +
     '<div class="sc-row"><button type="button" class="btn primary" data-a="sc-bench"' + (st.bench && st.bench.running ? ' disabled' : '') + '>' + (st.bench && st.bench.running ? 'Läuft …' : 'Vergleich starten') + '</button> <button type="button" class="btn sm" data-a="sc-benchtext">Testtext ins Textfeld setzen</button></div>' + benchHtml() + '</details>';
   h += '</div>';
@@ -1127,8 +1127,17 @@ const BENCH_WANDER = [
   '[[Einige Schüler hat|Einige Schüler haben|verbform]] zu wenig getrunken und bekam Kopfschmerzen. Der Lehrer gab jedem [[ein Becher|einen Becher|fall]] Wasser. Nach dem Essen räumten wir den Müll weg und [[lies|liessen|verbform]] den Platz sauber zurück. Gegen Mittag wurde es heiss, und wir [[ziehen|zogen|zeit]] unsere Jacken aus. Dann [[kommt|kam|zeit]] ein Hund angerannt und stahl Noahs Brot.',
   'Zusammenfassend kann ich [[sagen|sagen,|komma]] [[das|dass|dass]] der Tag ein voller Erfolg war. Am meisten freue ich mich auf die nächste Wanderung im Frühling, [[den|denn|schreibung]] dann blühen die Blumen. Ich nehme meine neue Jacke mit, die ich [[leztes|letztes|schreibung]] Wochenende gekauft habe. Ich schickte das Foto meiner Grossmutter, die in Italien [[wohnd|wohnt|schreibung]]. [[Dan|Dann|schreibung]] telefonierten wir eine halbe Stunde. Das fand ich sehr [[intresant|interessant|schreibung]]. Sie ist [[überhaubt|überhaupt|schreibung]] eine tolle Erzählerin. Sie erzählt so [[spannent|spannend|schreibung]], dass man [[vergisst|vergisst,|komma]] wie spät es ist. [[Wen|Wenn|schreibung]] ich später auch so gut erzählen kann, wäre ich stolz. Meine Schwester musste [[Zuhause|zu Hause|schreibung]] bleiben, weil sie fürs Gymnasium lernt. Ich habe ihr [[nähmlich|nämlich|schreibung]] einen Stein vom Gipfel mitgebracht. Sie hat sich sehr gefreut und mir [[ein kleiner Kuss|einen kleinen Kuss|fall]] gegeben. Ich werde den Tag nie vergessen und freue mich schon auf das nächste [[mal|Mal|gross_klein]]. Ich habe auch mein Handy [[verlohren|verloren|schreibung]], zum Glück hat es ein Kollege gefunden. Meine Eltern waren [[Stolz|stolz|gross_klein]] auf mich.'
 ].join('\n\n');
+const BENCH_BESCHR = [
+  'Mein Lieblingsort ist der kleine Badeplatz am Türlersee, nur zehn Minuten von unserem Dorf entfernt. Der Weg [[fürt|führt|schreibung]] durch einen dichten Wald, [[den|denn|schreibung]] dort ist es auch an heissen Tagen angenehm kühl. Wenn man aus dem Wald [[kommt|kommt,|komma]] sieht man plötzlich das glitzernde Wasser. Am Ufer [[ligen|liegen|schreibung]] viele grosse Steine, auf [[den|denen|fall]] man bequem sitzen kann. Das Wasser ist [[sher|sehr|schreibung]] sauber und im Sommer angenehm warm.',
+  'Ich [[Springe|springe|gross_klein]] meistens zuerst vom Steg ins kalte Wasser, [[wärend|während|schreibung]] meine Freunde noch am Ufer stehen. Meine beste Freundin Lara [[lachte|lacht|zeit]] dann immer und ruft mir etwas zu. Sie [[bring|bringt|verbform]] meistens ein grosses Picknick mit, zum Beispiel Brot, Käse und Früchte. Ich [[Finde|finde|gross_klein]] es schön, [[das|dass|dass]] wir dort so viel Zeit zusammen verbringen. Manchmal kommen auch ein paar {{Kinder}} aus der Nachbarschaft vorbei. Dann spielen wir zusammen Volleyball oder [[schwimen|schwimmen|schreibung]] um die Wette. Wer verliert, [[mus|muss|schreibung]] allen eine {{Glace}} spendieren.',
+  'Am schönsten ist der Platz am Abend, [[wen|wenn|schreibung]] die Sonne langsam untergeht. Das Licht [[Färbt|färbt|gross_klein]] den See dann orange und rosa. Die Vögel [[singt|singen|verbform]] ihre letzten Lieder, und es wird ganz still. Dann sitze ich oft allein am Ufer und denke über den Tag nach. Mein Vater [[sagt|sagt,|komma]] ich solle nicht zu lange bleiben, [[den|denn|schreibung]] im Dunkeln ist der Weg gefährlich. Deshalb nehme ich immer eine {{Taschenlampe}} mit. Ausserdem [[Muss|muss|gross_klein]] ich pünktlich zum Abendessen {{zu Hause}} sein.',
+  'Der See hat einen sehr flachen Einstieg, deshalb ist er auch für kleine Kinder geeignet. Trotzdem muss man gut [[Aufpassen|aufpassen|gross_klein]], weil man in der Mitte nicht mehr stehen [[kan|kann|schreibung]]. Neben dem Steg [[stehen|steht|verbform]] ein grosser Sonnenschirm. Es gibt auch [[ein kleinen|einen kleinen|fall]] Kiosk, wo man Getränke und Eis kaufen kann. Die Preise sind [[Fair|fair|gross_klein]], und die Besitzerin ist immer freundlich.',
+  'Ich [[finde|finde,|komma]] [[das|dass|dass]] jeder Mensch so einen Ort braucht. Im Winter ist der See leider gefroren, [[desshalb|deshalb|schreibung]] gehen wir dann zum Schlittschuhlaufen. Im Frühling [[kamen|kommen|zeit]] die ersten Enten zurück und bauen ihre Nester. Die Enten [[Brüten|brüten|gross_klein]] zwischen dem Schilf, wo sie [[Ihre|ihre|gross_klein]] Ruhe haben. Ich [[hoffe|hoffe,|komma]] dass dieser Ort noch lange so schön bleibt. Leider [[Wirft|wirft|gross_klein]] manchmal jemand [[sein|seinen|fall]] Abfall ins Wasser. Das [[Ärgert|ärgert|gross_klein]] mich sehr. Darum [[Sammle|sammle|gross_klein]] ich bei jedem Besuch ein paar Flaschen ein und [[Werfe|werfe|gross_klein]] sie in den Abfalleimer.',
+  'Für einen Nachmittag am See [[brauch|braucht|verbform]] man nicht viel. Ein grosses Handtuch, Sonnencreme und eine Wasserflasche reichen völlig aus. Ich nehme ausserdem immer meinen [[Rucksak|Rucksack|schreibung]] mit, in [[der|dem|fall]] alles Platz hat. Mein Bruder [[vergist|vergisst|schreibung]] fast immer seine Sonnencreme und bekommt dann einen [[Sonnenbrant|Sonnenbrand|schreibung]]. Meine Mutter [[sagte|sagt|zeit]], er solle besser aufpassen. Deshalb [[tragen|trägt|verbform]] er jetzt immer ein langes Shirt. Das sieht zwar [[komich|komisch|schreibung]] aus, [[abber|aber|schreibung]] es hilft wirklich.',
+  'Am Ende des Tages bin ich immer [[müde|müde,|komma]] aber glücklich. Zu Hause [[erzähl|erzähle|verbform]] ich meiner Familie [[alles|alles,|komma]] was ich erlebt habe. Meine Grossmutter [[Hört|hört|gross_klein]] gerne zu und [[stelt|stellt|schreibung]] viele Fragen. Sie [[wahr|war|schreibung]] als Kind selbst oft am See. Sie erzählt, [[das|dass|dass]] man damals noch mit dem {{Velo}} [[hin gefahren|hingefahren|schreibung]] ist.'
+].join('\n\n');
 function benchParse(sel) {
-  const BENCH_MARKUP = sel === 'wander' ? BENCH_WANDER : sel === 'lang' ? BENCH_LANG : BENCH_KURZ;
+  const BENCH_MARKUP = sel === 'beschr' ? BENCH_BESCHR : sel === 'wander' ? BENCH_WANDER : sel === 'lang' ? BENCH_LANG : BENCH_KURZ;
   let text = '', pos = 0; const gold = [], traps = [];
   const re = /\[\[([^|\]]*)\|([^|\]]*)\|(\w+)\]\]|\{\{([^}]*)\}\}/g; let m;
   while ((m = re.exec(BENCH_MARKUP))) {
@@ -1167,7 +1176,7 @@ async function runBench() {
     st.bench.status = 'Prüfe ' + model + ' (' + (i + 1) + '/' + modelle.length + ') …'; render();
     const t0 = Date.now(); const usage = { prompt_tokens: 0, completion_tokens: 0 };
     try {
-      const saveSorte = st.sorte; st.sorte = st.benchSel === 'wander' ? 'bericht' : 'eroerterung_dialektisch';
+      const saveSorte = st.sorte; st.sorte = st.benchSel === 'wander' ? 'bericht' : st.benchSel === 'beschr' ? 'beschreibung' : 'eroerterung_dialektisch';
       let pl;
       const capN = NIVEAUS[S.niv], capF = capN.maxFehler, capK = capN.maxKorr; capN.maxFehler = 999; capN.maxKorr = 999;
       try { pl = st.benchMethode === 'liste' ? await runPipeline(model, B.text, 'ausfuehrlich', bereiche, usage) : await runPipelineKorr(model, B.text, 'ausfuehrlich', bereiche, usage, { ohneRest: true }); } finally { st.sorte = saveSorte; }
@@ -1322,7 +1331,8 @@ async function korrKlassifiziere(model, items, usage) {
 async function runPipelineKorr(model, text, mo, bereiche, usage, opt) {
   const diag = []; const w = countWords(text);
   const jobs = [];
-  jobs.push((async () => {
+  const needKorr = bereiche.indexOf('rechtschreibung') !== -1 || bereiche.indexOf('grammatik') !== -1;
+  jobs.push(!needKorr ? Promise.resolve('') : (async () => {
     const msgs = [{ role: 'system', content: korrSystem(st.sorte) }, { role: 'user', content: text }];
     const r = await callMistral(st.key, model, msgs, { json: false, maxTokens: Math.max(1500, w * 4), temp: 0 });
     if (usage && r.usage) { usage.prompt_tokens += r.usage.prompt_tokens || 0; usage.completion_tokens += r.usage.completion_tokens || 0; }
@@ -1331,7 +1341,7 @@ async function runPipelineKorr(model, text, mo, bereiche, usage, opt) {
   const restJob = (opt && opt.ohneRest) ? Promise.resolve(null) : askPart(model, { g: 'rest', p: 'rest', tok: 5000, name: 'Inhalt, Satzbau, Wortwahl und Stil', temp: 0.2 }, text, mo, bereiche, usage).catch(e => { throw e; });
   const [korr, rest] = await Promise.all([jobs[0], restJob]);
   const parsed = rest ? Object.assign({}, rest) : {};
-  const { items, zuGross } = korrItems(text, korr);
+  const { items, zuGross } = needKorr ? korrItems(text, korr) : { items: [], zuGross: 0 };
   const kl = await korrKlassifiziere(model, items, usage);
   const rs = [], gr = []; let stil = 0, ohneArt = 0;
   items.forEach((it, i) => {
@@ -1373,7 +1383,7 @@ async function go() {
       try { localStorage.setItem('tfd_key', st.key); } catch (e) {}
       const model = mo === 'kurz' ? st.modelKurz : st.modelAusf;
       const usage = { prompt_tokens: 0, completion_tokens: 0 };
-      const pl = await runPipeline(model, text, mo, bereiche, usage);
+      const pl = mo === 'kurz' ? await runPipeline(model, text, mo, bereiche, usage) : await runPipelineKorr(model, text, mo, bereiche, usage, {});
       const parsed = pl.parsed, teilFehler = pl.teilFehler;
       if (pl.rsAlleFehl) hadRs = false;
       st.fb = cleanFeedback(parsed, text, S.niv, mo, bereiche);
@@ -1441,7 +1451,7 @@ function click(a, b, v) {
     case 'sc-transcribe': transcribe(); break;
     case 'sc-go': go(); break;
     case 'sc-bench': runBench(); break;
-    case 'sc-benchtext': { const B = benchParse(st.benchSel); st.text = B.text; st.sorte = st.benchSel === 'wander' ? 'bericht' : 'eroerterung_dialektisch'; st.prev = null; st.fromPhoto = false; st.photoOk = false; resetResult(); render(); break; }
+    case 'sc-benchtext': { const B = benchParse(st.benchSel); st.text = B.text; st.sorte = st.benchSel === 'wander' ? 'bericht' : st.benchSel === 'beschr' ? 'beschreibung' : 'eroerterung_dialektisch'; st.prev = null; st.fromPhoto = false; st.photoOk = false; resetResult(); render(); break; }
     case 'sc-explain': explain(Number(v)); break;
   }
 }
@@ -1461,7 +1471,7 @@ document.addEventListener('change', e => {
   const t = e.target;
   if (!t || !t.id) return;
   if (t.id === 'sc-bmeth') { st.benchMethode = t.value; st.bench = null; render(); }
-  if (t.id === 'sc-bsel') { st.benchSel = t.value; if (t.value === 'lang') st.benchModels = 'mistral-small-2603, mistral-medium-latest'; if (t.value === 'wander') st.benchModels = 'mistral-small-2603, mistral-medium-latest, mistral-large-latest'; st.bench = null; render(); }
+  if (t.id === 'sc-bsel') { st.benchSel = t.value; if (t.value === 'lang') st.benchModels = 'mistral-small-2603, mistral-medium-latest'; if (t.value === 'beschr') st.benchModels = 'mistral-small-2603, mistral-medium-latest'; if (t.value === 'wander') st.benchModels = 'mistral-small-2603, mistral-medium-latest, mistral-large-latest'; st.bench = null; render(); }
   else if (t.id === 'sc-sorte') { st.sorte = t.value; resetResult(); render(); }
   else if (t.id === 'sc-tm') { st.testmode = t.checked; render(); }
   else if (t.id === 'sc-ok') st.photoOk = t.checked;
