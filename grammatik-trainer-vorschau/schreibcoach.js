@@ -607,7 +607,7 @@ const st = {
   jahr: 2, sorte: 'bericht', modus: null, fokus: [], text: '',
   fb: null, fbReal: false, meta: null, cmp: null, hadRs: false, fbModus: 'kurz',
   loading: false, err: '', expl: {}, explBusy: {}, explN: 0, items: [], ctx: null, prev: null,
-  bench: null, benchModels: 'mistral-small-2603, mistral-medium-latest, mistral-large-latest', key: '', modelKurz: 'mistral-small-2603', modelAusf: 'mistral-small-2603', testmode: true,
+  bench: null, benchSel: 'kurz', benchModels: 'mistral-small-2603, mistral-medium-latest, mistral-large-latest', key: '', modelKurz: 'mistral-small-2603', modelAusf: 'mistral-small-2603', testmode: true,
   fbText: '', fbNiv: '', marks: [], hide: {}, photo: '', photoPdf: '', photoMethod: 'ocr', modelFoto: 'mistral-small-2603', photoBusy: false, fromPhoto: false, photoOrig: '', photoOk: false, photoDemo: false
 };
 try { st.key = localStorage.getItem('tfd_key') || ''; } catch (e) {}
@@ -923,7 +923,7 @@ function screen() {
   h += resultHtml();
 
   h += '<details class="card" id="sc-testd"' + (st.testOpen ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">Test mit echter KI (nur Vorschau)</summary>' +
-    '<p class="muted">Stand des Schreibcoach-Codes: 20261203e (Textabschnitte, Kontext-Markierung, Modell-Vergleich)</p>' +
+    '<p class="muted">Stand des Schreibcoach-Codes: 20261204a (Textabschnitte, Kontext-Markierung, Modell-Vergleich, langer Testtext)</p>' +
     '<p class="muted">Ohne Key zeigt die Vorschau ein Beispiel-Feedback. Mit deinem Mistral-Key geht die Anfrage direkt von diesem Gerät an Mistral. Der Key bleibt nur in diesem Browser.</p>' +
     '<label class="sc-l" for="sc-key">Mistral-API-Key</label><input type="password" id="sc-key" autocomplete="off" value="' + E(st.key) + '" placeholder="Key einfügen">' +
     '<label class="sc-l" for="sc-mk">Modell für «Kurz» und «Erkläre mir das»</label><input type="text" id="sc-mk" value="' + E(st.modelKurz) + '">' +
@@ -931,7 +931,8 @@ function screen() {
     '<label class="sc-l" for="sc-mf">Modell für Foto, Methode «Chat-Modell»</label><input type="text" id="sc-mf" value="' + E(st.modelFoto) + '">' +
     '<div class="sc-row"><label class="muted"><input type="checkbox" id="sc-tm"' + (st.testmode ? ' checked' : '') + '> Tokens und Kosten anzeigen</label></div>' +
     '<h4 style="margin:1.2rem 0 .3rem">Modell-Vergleich</h4>' +
-    '<p class="muted">Prüft einen festen Testtext (' + BENCH_N.total + ' eingebaute Fehler, ' + BENCH_N.traps + ' korrekte Fallen) mit jedem Modell und zählt: gefunden, richtig eingeordnet, falsch markiert. Dauert ca. 2–4 Minuten, Kosten insgesamt wenige Rappen bis ca. 15 Rp.</p>' +
+    '<p class="muted">Prüft einen festen Testtext (' + benchN().words + ' Wörter, ' + benchN().total + ' eingebaute Fehler, ' + benchN().traps + ' korrekte Fallen) mit jedem Modell und zählt: gefunden, richtig eingeordnet, falsch markiert. Der lange Text ist länger als die erlaubten ' + MAX_WOERTER + ' Wörter und dient nur als Belastungstest.</p>' +
+    '<label class="sc-l" for="sc-bsel">Testtext</label><select id="sc-bsel"><option value="kurz"' + (st.benchSel !== 'lang' ? ' selected' : '') + '>Kurz (ca. 280 Wörter, 26 Fehler)</option><option value="lang"' + (st.benchSel === 'lang' ? ' selected' : '') + '>Lang (ca. 750 Wörter, 52 Fehler)</option></select>' +
     '<label class="sc-l" for="sc-bm">Modelle (mit Komma getrennt)</label><input type="text" id="sc-bm" value="' + E(st.benchModels) + '">' +
     '<div class="sc-row"><button type="button" class="btn primary" data-a="sc-bench"' + (st.bench && st.bench.running ? ' disabled' : '') + '>' + (st.bench && st.bench.running ? 'Läuft …' : 'Vergleich starten') + '</button> <button type="button" class="btn sm" data-a="sc-benchtext">Testtext ins Textfeld setzen</button></div>' + benchHtml() + '</details>';
   h += '</div>';
@@ -1096,7 +1097,7 @@ async function transcribe() {
 
 
 /* ===== Modell-Vergleich (nur Vorschau): fester Testtext mit bekannten Fehlern und Fallen ===== */
-const BENCH_MARKUP = [
+const BENCH_KURZ = [
   'In der heutigen Zeit wird oft darüber diskutiert, ob Handys an Schulen verboten werden sollten. Viele [[Lerer|Lehrer|schreibung]] und auch manche Eltern sind der Meinung, [[das|dass|dass]] die Geräte im Unterricht nur ablenken. {{Schülerinnen und Schüler}} sehen {{das}} oft anders, weil sie {{das Handy}} für viele Dinge brauchen.',
   '',
   'Einerseits [[gab|gibt|zeit]] es gute Gründe für ein [[Handyverbod|Handyverbot|schreibung]]. Wenn niemand mehr auf den Bildschirm starrt, [[Kommen|kommen|gross_klein]] die Jugendlichen in den Pausen endlich wieder miteinander ins Gespräch. Wer in der Pause nur am Bildschirm {{hockt}}, bewegt sich zu wenig. Zudem [[konzentrirt|konzentriert|schreibung]] man sich im Unterricht besser, [[wen|wenn|schreibung]] keine Nachrichten aufleuchten. Ein weiterer Punkt ist die Privatsphäre, weil Mitschüler heimlich Fotos [[machte|machten|verbform]]. Es ist klar, {{dass}} sich nicht jeder daran hält. Das Handy ist auch ein Stück Kontakt zum besten [[Freunt|Freund|schreibung]].',
@@ -1105,8 +1106,20 @@ const BENCH_MARKUP = [
   '',
   'Meiner Meinung nach sollte man Handys nicht komplett [[verbieten|verbieten,|komma]] sondern klare Regeln einführen. Ich [[denke|denke,|komma]] dass dieser Weg fair ist. Wenn alle ihr Handy in der Pause benutzen [[dürfen|dürfen,|komma]] aber im Unterricht abgeben müssen, bleibt es gerecht. Man sollte nicht mit [[alle Schüler|allen Schülern|fall]] gleich streng umgehen. Die Lehrpersonen [[brauch|brauchen|verbform]] dafür klare Regeln. Wer sich nicht daran hält, [[gebt|gibt|verbform]] sein Gerät ab. Dabei [[mussten|müssen|zeit]] alle [[Verantwortug|Verantwortung|schreibung]] für ihr [[Telefohn|Telefon|schreibung]] übernehmen. Das [[ausschalten|Ausschalten|gross_klein]] im Unterricht ist dann selbstverständlich. So entsteht ein [[Kompromis|Kompromiss|schreibung]], mit dem alle leben können.'
 ].join('\n');
+const BENCH_LANG = BENCH_KURZ + '\n\n' + [
+  'Seit Jahren wird darüber gestritten, ob Hausaufgaben noch zeitgemäss sind. Viele [[Elltern|Eltern|schreibung]] finden, [[das|dass|dass]] ihre Kinder nach einem langen Schultag Ruhe brauchen. {{Lernende}} sehen {{das}} manchmal anders, weil sie den Stoff am Nachmittag gern vertiefen. Ich [[glaube|glaube,|komma]] dass beide Seiten gute Argumente haben.',
+  'Für Hausaufgaben spricht, dass man den Stoff selbständig [[wiederhohlt|wiederholt|schreibung]]. Wer regelmässig übt, [[verstehen|versteht|verbform]] schwierige Themen schneller. Ausserdem [[lernten|lernen|zeit]] Jugendliche, ihre Zeit einzuteilen und Verantwortung zu übernehmen. Zudem sieht die Lehrperson sofort, wer mit dem Thema Mühe hat und wer Unterstützung braucht. Auch in den Pausen kann man sich gegenseitig helfen, zum Beispiel beim {{Znüni}}, wenn die Aufgaben noch offen sind.',
+  'Gegen Hausaufgaben spricht, dass sie viel Freizeit [[wegnemen|wegnehmen|schreibung]]. Besonders [[Jugendlichen|Jugendliche|fall]] mit vielen Hobbys kommen abends kaum noch zur Ruhe. Nicht alle Kinder haben zu Hause die gleichen Bedingungen, [[wass|was|schreibung]] ungerecht ist. Eltern, [[wo|die|fall]] viel arbeiten, können nicht bei den Aufgaben helfen. Dann müssen die Kinder alles allein schaffen, auch wenn sie den Stoff nicht verstanden haben. Wer zu Fuss oder mit dem {{Velo}} nach Hause fährt, ist oft schon müde.',
+  'Meiner Meinung nach sollte man Hausaufgaben nicht ganz [[abschaffen|abschaffen,|komma]] sondern sinnvoll reduzieren. Mit [[viele Hausaufgaben|vielen Hausaufgaben|fall]] steigt der Druck, mit wenigen aber die Motivation. Die Schule könnte Zeit zum Üben anbieten und den Kindern dabei helfen. Ein solcher [[Kompromis|Kompromiss|schreibung]] wäre für alle fair. So hätten Eltern, Lehrpersonen und Lernende am Ende alle etwas davon, und der Alltag würde für viele Familien deutlich ruhiger.'
+].join('\n\n') + '\n\n' + [
+  'Fast alle {{Jugendlichen}} nutzen heute täglich soziale Netzwerke. Zum einen [[helfen|hilft|verbform]] ein Netzwerk dabei, mit Freunden in Kontakt zu bleiben. Wer im [[Auslant|Ausland|schreibung]] lebt, kann so trotzdem am Alltag der Familie [[teilnemen|teilnehmen|schreibung]]. Ausserdem findet man dort schnell Informationen zu allen Themen, die einen interessieren. {{Das}} ist ein grosser Vorteil.',
+  'Zum anderen birgt die Nutzung auch Gefahren. Viele [[verbringn|verbringen|schreibung]] mehrere Stunden pro Tag am Bildschirm, was die Gesundheit belastet. Wer [[Nachts|nachts|gross_klein]] noch Videos schaut, [[schlaft|schläft|verbform]] am nächsten Morgen schlecht. Studien zeigen, [[das|dass|dass]] Schlafmangel die Leistung in der Schule [[senkte|senkt|zeit]]. Wer nur am Sofa {{hockt}}, bewegt sich ausserdem zu wenig.',
+  'Ein weiteres Problem ist das [[mobing|Mobbing|schreibung]] im Netz. Beleidigende Nachrichten verbreiten sich sehr schnell und [[könen|können|schreibung]] kaum gelöscht werden. Die Betroffenen trauen sich oft nicht, mit Erwachsenen darüber zu reden. Eltern sollten deshalb mit [[ihre Kinder|ihren Kindern|fall]] offen über die Risiken sprechen und ihnen zuhören. Auch die Schule kann helfen, indem sie klare Regeln aufstellt und bei Problemen schnell eingreift. Das ist nicht immer einfach, aber es lohnt sich.',
+  'Meiner Meinung nach ist ein vollständiges Verbot nicht sinnvoll. Wenn Jugendliche früh [[lernen|lernen,|komma]] wie man sich schützt, sind die Risiken kleiner. Statt ständig zu scrollen, kann man auch mit dem {{Velo}} ins Grüne fahren oder sich mit Freunden treffen. Wichtig ist, dass man sein [[Smartfon|Smartphone|schreibung]] auch einmal ausschaltet und die Welt um sich herum bewusst wahrnimmt. So bleibt die Technik ein Werkzeug und wird nicht zum Ersatz für echte Begegnungen.'
+].join('\n\n');
 const BENCH_TYP = { schreibung: 'R', gross_klein: 'R', dass: 'R', verbform: 'Gr', fall: 'Gr', zeit: 'T', komma: 'Z' };
-function benchParse() {
+function benchParse(sel) {
+  const BENCH_MARKUP = sel === 'lang' ? BENCH_LANG : BENCH_KURZ;
   let text = '', pos = 0; const gold = [], traps = [];
   const re = /\[\[([^|\]]*)\|([^|\]]*)\|(\w+)\]\]|\{\{([^}]*)\}\}/g; let m;
   while ((m = re.exec(BENCH_MARKUP))) {
@@ -1136,7 +1149,7 @@ function benchScore(text, gold, traps, fb) {
 async function runBench() {
   if (st.bench && st.bench.running) return;
   if (!st.key) { st.bench = { running: false, rows: [], status: 'Bitte zuerst den Mistral-Key eintragen.' }; render(); return; }
-  const B = benchParse();
+  const B = benchParse(st.benchSel);
   const modelle = String(st.benchModels || '').split(',').map(x => x.trim()).filter(Boolean);
   const bereiche = BEREICHE.map(b => b.id);
   st.bench = { running: true, rows: [], status: '' }; render();
@@ -1172,7 +1185,7 @@ function benchHtml() {
   return h;
 }
 
-const BENCH_N = (() => { const b = benchParse(); return { total: b.gold.length, traps: b.traps.length }; })();
+function benchN() { const b = benchParse(st.benchSel); return { total: b.gold.length, traps: b.traps.length, words: countWords(b.text) }; }
 function resetResult() { st.sel = null; st.rawDebug = ''; st.fb = null; st.cmp = null; st.expl = {}; st.explBusy = {}; st.explN = 0; st.err = ''; }
 
 /* Eine Teilanfrage: zuerst im JSON-Modus, bei unlesbarer Antwort einmal ohne JSON-Modus. */
@@ -1305,7 +1318,7 @@ function click(a, b, v) {
     case 'sc-transcribe': transcribe(); break;
     case 'sc-go': go(); break;
     case 'sc-bench': runBench(); break;
-    case 'sc-benchtext': { const B = benchParse(); st.text = B.text; st.sorte = 'eroerterung_dialektisch'; st.prev = null; st.fromPhoto = false; st.photoOk = false; resetResult(); render(); break; }
+    case 'sc-benchtext': { const B = benchParse(st.benchSel); st.text = B.text; st.sorte = 'eroerterung_dialektisch'; st.prev = null; st.fromPhoto = false; st.photoOk = false; resetResult(); render(); break; }
     case 'sc-explain': explain(Number(v)); break;
   }
 }
@@ -1324,7 +1337,8 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   const t = e.target;
   if (!t || !t.id) return;
-  if (t.id === 'sc-sorte') { st.sorte = t.value; resetResult(); render(); }
+  if (t.id === 'sc-bsel') { st.benchSel = t.value; if (t.value === 'lang') st.benchModels = 'mistral-small-2603, mistral-medium-latest'; st.bench = null; render(); }
+  else if (t.id === 'sc-sorte') { st.sorte = t.value; resetResult(); render(); }
   else if (t.id === 'sc-tm') { st.testmode = t.checked; render(); }
   else if (t.id === 'sc-ok') st.photoOk = t.checked;
   else if (t.id === 'sc-pm') st.photoMethod = t.value;
