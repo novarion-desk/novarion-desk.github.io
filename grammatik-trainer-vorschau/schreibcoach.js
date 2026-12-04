@@ -3,7 +3,7 @@
 'use strict';
 
 // ===== Reine Logik (ohne DOM) =====
-const MAX_WOERTER = 400;
+const MAX_WOERTER = 650;
 const MIN_WOERTER = 15;
 const MAX_ERKLAERUNGEN = 6;
 
@@ -923,7 +923,7 @@ function screen() {
   h += resultHtml();
 
   h += '<details class="card" id="sc-testd"' + (st.testOpen ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">Test mit echter KI (nur Vorschau)</summary>' +
-    '<p class="muted">Stand des Schreibcoach-Codes: 20261204a (Textabschnitte, Kontext-Markierung, Modell-Vergleich, langer Testtext)</p>' +
+    '<p class="muted">Stand des Schreibcoach-Codes: 20261204b (Textabschnitte, Kontext-Markierung, Modell-Vergleich, Limit 650 Wörter zum Testen)</p>' +
     '<p class="muted">Ohne Key zeigt die Vorschau ein Beispiel-Feedback. Mit deinem Mistral-Key geht die Anfrage direkt von diesem Gerät an Mistral. Der Key bleibt nur in diesem Browser.</p>' +
     '<label class="sc-l" for="sc-key">Mistral-API-Key</label><input type="password" id="sc-key" autocomplete="off" value="' + E(st.key) + '" placeholder="Key einfügen">' +
     '<label class="sc-l" for="sc-mk">Modell für «Kurz» und «Erkläre mir das»</label><input type="text" id="sc-mk" value="' + E(st.modelKurz) + '">' +
@@ -931,7 +931,7 @@ function screen() {
     '<label class="sc-l" for="sc-mf">Modell für Foto, Methode «Chat-Modell»</label><input type="text" id="sc-mf" value="' + E(st.modelFoto) + '">' +
     '<div class="sc-row"><label class="muted"><input type="checkbox" id="sc-tm"' + (st.testmode ? ' checked' : '') + '> Tokens und Kosten anzeigen</label></div>' +
     '<h4 style="margin:1.2rem 0 .3rem">Modell-Vergleich</h4>' +
-    '<p class="muted">Prüft einen festen Testtext (' + benchN().words + ' Wörter, ' + benchN().total + ' eingebaute Fehler, ' + benchN().traps + ' korrekte Fallen) mit jedem Modell und zählt: gefunden, richtig eingeordnet, falsch markiert. Der lange Text ist länger als die erlaubten ' + MAX_WOERTER + ' Wörter und dient nur als Belastungstest.</p>' +
+    '<p class="muted">Prüft einen festen Testtext (' + benchN().words + ' Wörter, ' + benchN().total + ' eingebaute Fehler, ' + benchN().traps + ' korrekte Fallen) mit jedem Modell und zählt: gefunden, richtig eingeordnet, falsch markiert. Der lange Text ist länger als die im Test erlaubten ' + MAX_WOERTER + ' Wörter und dient nur als Belastungstest.</p>' +
     '<label class="sc-l" for="sc-bsel">Testtext</label><select id="sc-bsel"><option value="kurz"' + (st.benchSel !== 'lang' ? ' selected' : '') + '>Kurz (ca. 280 Wörter, 26 Fehler)</option><option value="lang"' + (st.benchSel === 'lang' ? ' selected' : '') + '>Lang (ca. 750 Wörter, 52 Fehler)</option></select>' +
     '<label class="sc-l" for="sc-bm">Modelle (mit Komma getrennt)</label><input type="text" id="sc-bm" value="' + E(st.benchModels) + '">' +
     '<div class="sc-row"><button type="button" class="btn primary" data-a="sc-bench"' + (st.bench && st.bench.running ? ' disabled' : '') + '>' + (st.bench && st.bench.running ? 'Läuft …' : 'Vergleich starten') + '</button> <button type="button" class="btn sm" data-a="sc-benchtext">Testtext ins Textfeld setzen</button></div>' + benchHtml() + '</details>';
