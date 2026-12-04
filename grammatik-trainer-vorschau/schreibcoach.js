@@ -927,7 +927,7 @@ function screen() {
   h += resultHtml();
 
   h += '<details class="card" id="sc-testd"' + (st.testOpen ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">Test mit echter KI (nur Vorschau)</summary>' +
-    '<p class="muted">Stand des Schreibcoach-Codes: 20261204l (Zeitform des Textes bleibt, weniger Stil-Markierungen)</p>' +
+    '<p class="muted">Stand des Schreibcoach-Codes: 20261204m (Präsens bleibt, freiwillige Kommas nicht, höchstens 2 Stil-Markierungen)</p>' +
     '<p class="muted">Ohne Key zeigt die Vorschau ein Beispiel-Feedback. Mit deinem Mistral-Key geht die Anfrage direkt von diesem Gerät an Mistral. Der Key bleibt nur in diesem Browser.</p>' +
     '<label class="sc-l" for="sc-key">Mistral-API-Key</label><input type="password" id="sc-key" autocomplete="off" value="' + E(st.key) + '" placeholder="Key einfügen">' +
     '<label class="sc-l" for="sc-mk">Modell für «Kurz» und «Erkläre mir das»</label><input type="text" id="sc-mk" value="' + E(st.modelKurz) + '">' +
@@ -1269,7 +1269,7 @@ async function runPipeline(model, text, mo, bereiche, usage) {
 
 /* ----- Methode «Korrekturtext + Vergleich»: Die KI schreibt den Text korrigiert neu, die App vergleicht und markiert die Unterschiede im Original. ----- */
 function korrSystem(sorteId) {
-  const z = ' Behalte die Zeitform, die der Text selbst verwendet: Ein Text im Perfekt oder im Präsens bleibt im Perfekt oder im Präsens, du setzt NIE den ganzen Text oder einzelne Verben in eine andere Zeitform, auch nicht, wenn eine andere Zeitform für die Textsorte üblicher wäre. Ändere eine Zeitform nur, wenn sie mitten im Text eindeutig falsch gewechselt wird.';
+  const z = ' Behalte die Zeitform, die der Text selbst verwendet: Ein Text im Perfekt oder im Präsens bleibt im Perfekt oder im Präsens, du setzt NIE den ganzen Text oder einzelne Verben in eine andere Zeitform, auch nicht, wenn eine andere Zeitform für die Textsorte üblicher wäre. Das Präsens bei allgemeingültigen Aussagen (zum Beispiel «er arbeitet seit zwanzig Jahren dort», «die Leiter kann ausgefahren werden») bleibt Präsens. Ändere eine Zeitform nur, wenn sie mitten im Text eindeutig falsch gewechselt wird. Setze nur Kommas, die nach den Regeln Pflicht sind. Freiwillige Kommas (zum Beispiel vor «und» oder «oder» zwischen zwei Hauptsätzen, bei kurzen Infinitivgruppen) setzt du nicht. Ändere keine Wörter, die richtig sind, zum Beispiel Verbformen, die zum Subjekt passen.';
   return 'Du bist Korrekturleser für Schweizer Hochdeutsch (Schweizer Rechtschreibung: «ss» statt «ß»). Du bekommst einen Schülertext. Gib den VOLLSTÄNDIGEN Text zurück, in dem du ALLE Fehler korrigiert hast: Rechtschreibung, Gross- und Kleinschreibung, das/dass, den/denn, Fall (Kasus, Genus, Artikel), Verbformen, Zeitformen (Tempus, aber nur wenn die Zeitform eindeutig falsch ist) und fehlende oder falsche Kommas. Gehe den Text Satz für Satz durch und übersieh nichts.' + z + ' WICHTIG: Ändere sonst NICHTS. Wenn mehrere Varianten richtig sind (zum Beispiel Präsens statt Präteritum in einer Erzählung, die sonst stimmig ist, oder eine andere erlaubte Wortstellung), lasse den Schülersatz unverändert. Keine Umformulierungen, keine Stilverbesserungen, keine anderen Wörter, keine Umstellungen, keine Ergänzungen oder Streichungen ausser für die Korrektur. Korrekte Stellen bleiben Zeichen für Zeichen gleich. Behalte Absätze und Zeilenumbrüche bei. Antworte NUR mit dem korrigierten Text, ohne Einleitung, ohne Anführungszeichen, ohne Kommentar.';
 }
 function tokenize(t) {
@@ -1366,6 +1366,9 @@ async function runPipelineKorr(model, text, mo, bereiche, usage, opt) {
   const fehlerB = ['rechtschreibung', 'grammatik'];
   const ohneStelle = o => { if (o && typeof o === 'object') { delete o.stelle; delete o.stellen; } return o; };
   if (parsed.verbessern) parsed.verbessern = arr(parsed.verbessern).map(v => fehlerB.indexOf(String(v && v.bereich)) !== -1 ? ohneStelle(v) : v);
+  if (parsed.verbessern) parsed.verbessern = arr(parsed.verbessern).map(ohneStelle);
+  let stilMark = 0;
+  if (parsed.bereiche) arr(parsed.bereiche).forEach(b => arr(b && b.hinweise).forEach(h => { if (h && typeof h === 'object') { if (stilMark < 2 && (arr(h.stellen).length || h.stelle)) { stilMark++; h.stellen = arr(h.stellen).slice(0, 1); if (!h.stellen.length && h.stelle) h.stellen = [h.stelle]; h.stelle = ''; } else ohneStelle(h); } }));
   if (parsed.bereiche) parsed.bereiche = arr(parsed.bereiche).map(b => { if (b && fehlerB.indexOf(String(b.bereich)) !== -1) arr(b.hinweise).forEach(ohneStelle); return b; });
   const { items, zuGross } = needKorr ? korrItems(text, korr) : { items: [], zuGross: 0 };
   const kl = await korrKlassifiziere(model, items, usage);
