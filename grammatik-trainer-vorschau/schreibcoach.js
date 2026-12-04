@@ -1434,7 +1434,7 @@ function kommaLuecken(text, items) {
 
 /* ----- Abschnitte für die Korrektur langer Texte ----- */
 const KORR_CHUNK_W = 130;
-const KORR_CHUNK_WORKER = false; // erst auf true setzen, wenn der Worker mehrere «korr»-Aufrufe pro Text nur einmal zählt
+const KORR_CHUNK_WORKER = true; // erst auf true setzen, wenn der Worker mehrere «korr»-Aufrufe pro Text nur einmal zählt
 function splitKorrChunks(text, ziel) {
   const t = String(text || '');
   const raw = t.match(/[^.!?\n]+(?:[.!?]+["»“”')]*)?\s*|\n+/g) || [t];
