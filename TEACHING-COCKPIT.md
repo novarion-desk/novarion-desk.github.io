@@ -42,6 +42,7 @@ Jede App hat zusätzlich eine eigene Datei (z. B. `ARBEITSWEISE.md` im Repo `gra
 
 - Zeitstrahl: Entwurf im Zweig `entwurf-datum-ausfuehrlich` (Datum zur Jahreszahl, ausführlicher Text, PDF-Export, Teilen nur als Ansicht). Kachel noch offen (Fach «Fachübergreifend» oder «RZG/Geschichte»).
 - Grammatik Trainer: Inhalte Thema für Thema nach den Unterrichtsunterlagen. Stand siehe `ARBEITSWEISE.md` im Repo `grammatik-trainer`.
+- Schreibcoach (Stand 04.12.2026, Optimierung in der Vorschau, noch nicht live): das/dass zählt als Grammatik, Pflichtkommas zusätzlich regelbasiert, lange Texte in Abschnitten korrigieren (Worker muss `chunk`/`chunks` beim Zählen der Limits berücksichtigen), Textmarkierungen nur bei kurzen Wort-Stellen, Kurzfazit und Schritte mit Textbezug. Prüfliste: Projekt-Dokument `pruefliste-schreibcoach-optimierung-2026-12-04.md`.
 
 ## Datenschutz
 
