@@ -604,6 +604,21 @@ const S = { get niv() { return window.GTB.S.niv; } };
 function render() { window.GTB.render(); }
 const E = x => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const API_URL = 'https://api.mistral.ai/v1/chat/completions';
+const KI_TEXT_URL = 'https://tc-ki-proxy.novarian-desk.workers.dev/text';
+function kiDevice() { try { let d = localStorage.getItem('gt-dev'); if (!d) { d = (window.crypto && crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()); localStorage.setItem('gt-dev', d); } return d; } catch (e) { return 'x'; } }
+/* Ohne eigenen Key läuft alles über den Worker (Key bleibt auf dem Server, Limits dort). */
+async function callW(step, extra) {
+  let timer;
+  const timeout = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('Zeitüberschreitung (150 s).')), 150000); });
+  try {
+    const body = Object.assign({ step: step, device: kiDevice(), niveau: S.niv, jahr: st.jahr, sorte: st.sorte, modus: curModus() }, extra || {});
+    const res = await Promise.race([fetch(KI_TEXT_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), timeout]);
+    let j = null; try { j = await res.json(); } catch (e) {}
+    if (!res.ok) { const err = new Error((j && j.error) || ('Fehler ' + res.status)); err.code = j && j.code; err.status = res.status; throw err; }
+    if (j && typeof j.remaining === 'number') st.remaining = j.remaining;
+    return { content: String((j && j.content) || ''), usage: null, finish: (j && j.finish) || '' };
+  } finally { clearTimeout(timer); }
+}
 const KI_HINWEIS = 'Dieses Feedback wurde von einer KI erstellt. Sie kann sich irren und übersieht manchmal Fehler. Lies deinen Text selbst noch einmal durch und entscheide, was du übernimmst.';
 
 const st = {
@@ -927,8 +942,9 @@ function screen() {
   h += resultHtml();
 
   h += '<details class="card" id="sc-testd"' + (st.testOpen ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">Test mit echter KI (nur Vorschau)</summary>' +
-    '<p class="muted">Stand des Schreibcoach-Codes: 20261204m (Präsens bleibt, freiwillige Kommas nicht, höchstens 2 Stil-Markierungen)</p>' +
-    '<p class="muted">Ohne Key zeigt die Vorschau ein Beispiel-Feedback. Mit deinem Mistral-Key geht die Anfrage direkt von diesem Gerät an Mistral. Der Key bleibt nur in diesem Browser.</p>' +
+    (typeof st.remaining === 'number' && !st.key ? '<p class="muted">Noch ' + st.remaining + ' Texte heute.</p>' : '') +
+    '<p class="muted">Stand des Schreibcoach-Codes: 20261204n (Worker-Anbindung: ohne Key über tc-ki-proxy)</p>' +
+    '<p class="muted">Ohne Key läuft die Anfrage über den Worker (Limit pro Gerät und Tag). Mit deinem Mistral-Key geht sie direkt von diesem Gerät an Mistral. Der Key bleibt nur in diesem Browser.</p>' +
     '<label class="sc-l" for="sc-key">Mistral-API-Key</label><input type="password" id="sc-key" autocomplete="off" value="' + E(st.key) + '" placeholder="Key einfügen">' +
     '<label class="sc-l" for="sc-mk">Modell für «Kurz» und «Erkläre mir das»</label><input type="text" id="sc-mk" value="' + E(st.modelKurz) + '">' +
     '<label class="sc-l" for="sc-ma">Modell für «Ausführlich»</label><input type="text" id="sc-ma" value="' + E(st.modelAusf) + '">' +
@@ -1076,8 +1092,11 @@ async function transcribe() {
   try {
     let text = '';
     if (!st.key) {
-      await sleep(900);
-      text = BEISPIEL.text; st.photoDemo = true;
+      if (st.photoPdf) throw new Error('PDF-Dateien gehen nur mit eigenem Key. Bitte ein Foto (JPG/PNG) verwenden.');
+      st.photoDemo = false;
+      const d = await callW('foto', { image: st.photo });
+      text = cleanOcr(d.content);
+      if (!text) throw new Error('Es wurde kein Text erkannt. Bitte ein schärferes Foto versuchen.');
     } else {
       st.photoDemo = false;
       if (st.photoPdf || st.photoMethod === 'ocr') {
@@ -1228,7 +1247,7 @@ function resetResult() { st.sel = null; st.rawDebug = ''; st.fb = null; st.cmp =
 async function askPart(model, t, text, mo, bereiche, usage) {
   const msgs = buildMessages(S.niv, st.jahr, st.sorte, text, mo, bereiche, t.p);
   const tryOnce = async (json) => {
-    const r = await callMistral(st.key, model, msgs, { json: json, maxTokens: t.tok, temp: t.temp == null ? 0.1 : t.temp });
+    const r = st.key ? await callMistral(st.key, model, msgs, { json: json, maxTokens: t.tok, temp: t.temp == null ? 0.1 : t.temp }) : await callW('part', { text: text, modus: mo, part: t.p, bereiche: bereiche, json: json });
     if (usage && r.usage) { usage.prompt_tokens += r.usage.prompt_tokens || 0; usage.completion_tokens += r.usage.completion_tokens || 0; }
     try { return { obj: parseModelJson(r.content), r: r }; } catch (e) { return { err: e, r: r }; }
   };
@@ -1342,7 +1361,7 @@ async function korrKlassifiziere(model, items, usage) {
   for (let i = 0; i < items.length; i += 30) batches.push(items.slice(i, i + 30).map((x, k) => ({ i: i + k, falsch: x.falsch, richtig: x.richtig, kontext: x.kontext })));
   const res = await Promise.all(batches.map((b, bi) => sleep(bi * 300).then(async () => {
     const msgs = [{ role: 'system', content: sys }, { role: 'user', content: JSON.stringify({ korrekturen: b }) }];
-    const r = await callMistral(st.key, model, msgs, { json: true, maxTokens: 2500, temp: 0 });
+    const r = st.key ? await callMistral(st.key, model, msgs, { json: true, maxTokens: 2500, temp: 0 }) : await callW('klass', { items: b });
     if (usage && r.usage) { usage.prompt_tokens += r.usage.prompt_tokens || 0; usage.completion_tokens += r.usage.completion_tokens || 0; }
     return parseModelJson(r.content);
   }).catch(() => null)));
@@ -1356,7 +1375,7 @@ async function runPipelineKorr(model, text, mo, bereiche, usage, opt) {
   const needKorr = bereiche.indexOf('rechtschreibung') !== -1 || bereiche.indexOf('grammatik') !== -1;
   jobs.push(!needKorr ? Promise.resolve('') : (async () => {
     const msgs = [{ role: 'system', content: korrSystem(st.sorte) }, { role: 'user', content: text }];
-    const r = await callMistral(st.key, model, msgs, { json: false, maxTokens: Math.max(1500, w * 4), temp: 0 });
+    const r = st.key ? await callMistral(st.key, model, msgs, { json: false, maxTokens: Math.max(1500, w * 4), temp: 0 }) : await callW('korr', { text: text, modus: mo });
     if (usage && r.usage) { usage.prompt_tokens += r.usage.prompt_tokens || 0; usage.completion_tokens += r.usage.completion_tokens || 0; }
     return r.content.replace(/^```[a-z]*\n?|\n?```$/g, '').trim();
   })());
@@ -1404,12 +1423,8 @@ async function go() {
   st.loading = true; render();
   const t0 = Date.now();
   try {
-    if (!st.key) {
-      await sleep(700);
-      st.fb = cleanFeedback(demoRaw(bereiche, mo), BEISPIEL.text, S.niv, mo, bereiche);
-      st.fbReal = false; st.meta = null;
-    } else {
-      try { localStorage.setItem('tfd_key', st.key); } catch (e) {}
+    {
+      if (st.key) { try { localStorage.setItem('tfd_key', st.key); } catch (e) {} }
       const model = mo === 'kurz' ? st.modelKurz : st.modelAusf;
       const usage = { prompt_tokens: 0, completion_tokens: 0 };
       const pl = mo === 'kurz' ? await runPipeline(model, text, mo, bereiche, usage) : await runPipelineKorr(model, text, mo, bereiche, usage, {});
@@ -1418,7 +1433,7 @@ async function go() {
       st.fb = cleanFeedback(parsed, text, S.niv, mo, bereiche);
       st.fb.teilFehler = teilFehler;
       st.fbReal = true;
-      st.meta = { model: model, ms: Date.now() - t0, cost: estimateCost(model, usage) };
+      st.meta = { model: st.key ? model : 'Worker', ms: Date.now() - t0, cost: st.key ? estimateCost(model, usage) : null };
       st.diagData = { modell: st.meta && st.meta.model, modus: mo, niveau: S.niv, sorte: st.sorte, original: text, korrigiert: pl.korrText || '', rs: st.fb.rechtschreibung.map(x => ({ falsch: x.falsch, richtig: x.richtig, art: x.art, off: x.off })), korrekturen: st.fb.korrekturen.map(x => ({ typ: x.typ, stelle: x.stelle, korrektur: x.korrektur, off: x.off })) };
       st.cmp = hadRs && st.prev && st.prev.hadRs ? compareRuns(st.prev, text, st.fb.rechtschreibung) : null;
       st.prev = { text: text, falsch: st.fb.rechtschreibung.map(x => x.falsch), hadRs: hadRs };
@@ -1438,14 +1453,14 @@ async function explain(id, itemOver) {
   if (st.explN >= MAX_ERKLAERUNGEN) { st.err = 'Du hast für dieses Feedback schon ' + MAX_ERKLAERUNGEN + ' Erklärungen geholt.'; render(); return; }
   st.explN++; st.explBusy[id] = true; st.err = ''; render();
   try {
-    if (!st.fbReal || !st.ctx || !st.ctx.key) {
+    if (!st.fbReal || !st.ctx) {
       await sleep(600);
       st.expl[id] = item.kind === 'rs'
         ? 'Beispiel-Erklärung: Hier erklärt Marty in drei, vier Sätzen die Regel hinter «' + item.falsch + '» → «' + item.richtig + '» und gibt ein bis zwei weitere Beispielwörter.'
         : 'Beispiel-Erklärung: Hier zeigt Marty in drei, vier Sätzen, wie du diesen Tipp umsetzt, mit einem kurzen Beispiel.';
     } else {
       const c = st.ctx;
-      const r = await callMistral(c.key, c.model, buildExplainMessages(c.niveau, c.jahr, c.sorte, c.text, item), { maxTokens: 400 });
+      const r = c.key ? await callMistral(c.key, c.model, buildExplainMessages(c.niveau, c.jahr, c.sorte, c.text, item), { maxTokens: 400 }) : await callW('explain', { text: c.text, item: { kind: item.kind, falsch: item.falsch, richtig: item.richtig, regel: item.regel, tipp: item.tipp, stelle: item.stelle } });
       st.expl[id] = r.content.trim() || '(keine Antwort erhalten)';
     }
   } catch (e) {
