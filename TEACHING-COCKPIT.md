@@ -22,7 +22,7 @@ Jede App hat zusätzlich eine eigene Datei (z. B. `ARBEITSWEISE.md` im Repo `gra
 | `lightning` | Lightning | Live-Checks und Exit-Tickets, «Invite only · Demo frei» |
 | `zeitstrahl` | Zeitstrahl | Geschichte/RZG, noch nicht auf der Website |
 | `tensetrainer` | Tense Trainer | Englisch-Zeitformen |
-| `englishlab` | EnglishLab | Englisch-Grammatik mit Theorie, Übungen (A/B/C), Suche, Wörterbuch, Lehrerbereich mit Folien; Kachel aktiv mit Öffnen, Demo und QR; Version 1.1 mit Vokabeltrainer; seit 2.24 mit Writing Coach (✍️, Textfeedback von Marty, englisch; Worker `tc-ki-proxy`, Endpunkt `/text`, `lang=en`, Prompts in `js/writing-prompts.js`) |
+| `englishlab` | EnglishLab | Englisch-Grammatik mit Theorie, Übungen (A/B/C), Suche, Wörterbuch, Lehrerbereich mit Folien; Kachel aktiv mit Öffnen, Demo und QR; Version 1.1 mit Vokabeltrainer; seit 2.24 mit Writing Coach (✍️, Textfeedback von Marty, englisch; Worker `tc-ki-proxy`, Endpunkt `/text`, `lang=en`, Prompts in `js/writing-prompts.js`; 2.25 Schreibaufträge pro Unit in `js/writing-tasks.js`; 2.25.1: «Kurz» ist Standard und zeigt alle Fehler, Startsprache A = English / B, C = Deutsch, Handschrift-Foto und PDF ohne Key über den Worker, pdf.js in `js/vendor/`) |
 | `caroule` | Ça roule | Französisch-Zeitformen, Kachel zunächst «Demnächst» ohne Link |
 | `piano-levels` | Piano Levels | Platzhalter-Kachel (demnächst) |
 | `fitness-timer/` (Unterordner dieses Repos) | Fitness-Timer | Private Trainings-App, gehört nicht zum Teaching Cockpit. Nicht auf der Startseite, keine Kachel, kein QR. Nur direkter Link; `noindex`. Daten nur lokal, kein Firebase |
@@ -42,7 +42,7 @@ Jede App hat zusätzlich eine eigene Datei (z. B. `ARBEITSWEISE.md` im Repo `gra
 
 - Zeitstrahl: Entwurf im Zweig `entwurf-datum-ausfuehrlich` (Datum zur Jahreszahl, ausführlicher Text, PDF-Export, Teilen nur als Ansicht). Kachel noch offen (Fach «Fachübergreifend» oder «RZG/Geschichte»).
 - Grammatik Trainer: Inhalte Thema für Thema nach den Unterrichtsunterlagen. Stand siehe `ARBEITSWEISE.md` im Repo `grammatik-trainer`.
-- Schreibcoach (Stand 04.12.2026, Optimierung in Vorschau und echter App live; Worker 4.12. aktualisiert, Abschnitte aktiv): das/dass zählt als Grammatik, Pflichtkommas zusätzlich regelbasiert, lange Texte in Abschnitten korrigieren (Worker muss `chunk`/`chunks` beim Zählen der Limits berücksichtigen), Textmarkierungen nur bei kurzen Wort-Stellen, Kurzfazit und Schritte mit Textbezug. Prüfliste: Projekt-Dokument `pruefliste-schreibcoach-optimierung-2026-12-04.md`.
+- Schreibcoach (Stand 04.12.2026, Optimierung in Vorschau und echter App live; Worker 4.12. aktualisiert, Abschnitte aktiv): das/dass zählt als Grammatik, Pflichtkommas zusätzlich regelbasiert, lange Texte in Abschnitten korrigieren (Worker muss `chunk`/`chunks` beim Zählen der Limits berücksichtigen), Textmarkierungen nur bei kurzen Wort-Stellen, Kurzfazit und Schritte mit Textbezug. Seit 05.12.: «Kurz» nutzt dieselbe Fehlersuche per Vergleich wie «Ausführlich» und zeigt alle Fehler (nur weniger Rückmeldung); Vorschau auf Stand `gt-v28`. Prüfliste: Projekt-Dokument `pruefliste-schreibcoach-optimierung-2026-12-04.md`.
 
 ## Datenschutz
 

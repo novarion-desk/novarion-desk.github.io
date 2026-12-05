@@ -384,6 +384,7 @@ function schritteOhneFehlerstellen(fb) {
 }
 function cleanFeedback(fb, text, niveau, modus, bereiche) {
   const L = limits(niveau, modus);
+  if (L.kurz) { L.maxFehler = 999; L.maxKorr = 999; } /* Kurz zeigt alle Fehler, nur weniger Rückmeldung */
   const out = { kurzfazit: str(fb && fb.kurzfazit), gelingt: [], textsorte: [], verbessern: [], bereiche: [], rechtschreibung: [], korrekturen: [], limitRs: false, limitK: false, umform: [], wortalt: [], schritte: [], verworfen: 0 };
   arr(fb && fb.gelingt).slice(0, L.maxGelingt).forEach(g => {
     if (g && str(g.punkt)) { const st2 = stellenVon(g, text, 2); out.gelingt.push({ punkt: str(g.punkt), stellen: st2, stelle: st2[0] || '' }); }
@@ -424,14 +425,14 @@ function cleanFeedback(fb, text, niveau, modus, bereiche) {
     seen.add(key);
     const it = { falsch: f, richtig: ri, regel: str(r.regel), sicher: istSicher(r), ctx: c, art: art, off: r && typeof r.off === 'number' ? r.off : null };
     it.alle = !(r && r.exakt) && (art === 'schreibung' || art === '') && !/^(das|dass)$/i.test(f) && f.toLowerCase() !== ri.toLowerCase();
-    if (!L.kurz && has('grammatik') && /^(verb|fall|zeit|dass)/.test(art)) moved.push({ typ: art.indexOf('zeit') === 0 ? 'T' : 'Gr', stelle: f, korrektur: ri, hinweis: it.regel, sicher: it.sicher, kontext: c, off: it.off, exakt: !!(r && r.exakt) });
+    if (has('grammatik') && /^(verb|fall|zeit|dass)/.test(art)) moved.push({ typ: art.indexOf('zeit') === 0 ? 'T' : 'Gr', stelle: f, korrektur: ri, hinweis: it.regel, sicher: it.sicher, kontext: c, off: it.off, exakt: !!(r && r.exakt) });
     else out.rechtschreibung.push(it);
   });
   const pos = w => { const i = String(text).indexOf(w); return i < 0 ? 1e9 : i; };
   out.rechtschreibung.sort((a, b) => (a.off != null ? a.off : pos(a.falsch)) - (b.off != null ? b.off : pos(b.falsch)));
   out.limitRs = out.rechtschreibung.length > L.maxFehler;
   out.rechtschreibung = out.rechtschreibung.slice(0, L.maxFehler);
-  if (!L.kurz) {
+  {
     const seenK = new Set();
     const rsKeys = new Set();
     out.rechtschreibung.forEach(r => { rsKeys.add(r.falsch + '|' + r.ctx); if (!r.ctx) rsKeys.add(r.falsch); });
@@ -1558,7 +1559,7 @@ async function go() {
       if (st.key) { try { localStorage.setItem('tfd_key', st.key); } catch (e) {} }
       const model = mo === 'kurz' ? st.modelKurz : st.modelAusf;
       const usage = { prompt_tokens: 0, completion_tokens: 0 };
-      const pl = mo === 'kurz' ? await runPipeline(model, text, mo, bereiche, usage) : await runPipelineKorr(model, text, mo, bereiche, usage, {});
+      const pl = await runPipelineKorr(model, text, mo, bereiche, usage, {});
       const parsed = pl.parsed, teilFehler = pl.teilFehler;
       if (pl.rsAlleFehl) hadRs = false;
       st.fb = cleanFeedback(parsed, text, S.niv, mo, bereiche);
