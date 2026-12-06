@@ -1002,7 +1002,7 @@ function screen() {
 
   h += '<div class="card"><h3 style="margin-top:0">2. Dein Text</h3>' +
     '<div class="sc-photo"><button type="button" class="btn sm" data-a="sc-photo">📷 Handschrift fotografieren / Bild wählen</button>' +
-    '<input type="file" id="sc-file" accept="' + (LIVE ? 'image/*' : 'image/*,application/pdf') + '" style="display:none">' +
+    '<input type="file" id="sc-file" accept="image/*,application/pdf" style="display:none">' +
     (st.photo ? (st.photoPdf ? '<div style="margin:.5rem 0">📄 ' + E(st.photoPdf) + ' (wird automatisch mit OCR gelesen)</div>' : '<img src="' + st.photo + '" alt="Foto des handgeschriebenen Textes">') +
       (st.key && !st.photoPdf ? '<label class="sc-l" for="sc-pm">Abschrift erstellen mit</label><select id="sc-pm"><option value="ocr"' + (st.photoMethod === 'ocr' ? ' selected' : '') + '>Mistral OCR (mistral-ocr-latest)</option><option value="chat"' + (st.photoMethod === 'chat' ? ' selected' : '') + '>Chat-Modell mit Bild</option></select>' : '<div class="muted">Ohne Key zeigt die Vorschau eine Beispiel-Abschrift.</div>') +
       '<div class="sc-row"><span class="muted">' + Math.round(st.photo.length * 0.75 / 1024) + ' KB</span><button type="button" class="btn primary" data-a="sc-transcribe"' + (st.photoBusy ? ' disabled' : '') + '>' + (st.photoBusy ? 'Einen Moment …' : 'Abschrift erstellen') + '</button></div>' : '') +
@@ -1163,17 +1163,50 @@ async function postJson(url, key, body) {
     return await res.json();
   } finally { clearTimeout(timer); }
 }
+/* PDF → Bilder (im Gerät, mit pdf.js aus vendor/). Nur nötig, wenn der Worker abschreibt (kein eigener Key). */
+function loadPdfJs() {
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  return new Promise((resolve, reject) => {
+    const sc = document.createElement('script'); sc.src = 'vendor/pdf.min.js';
+    sc.onload = () => { try { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js'; resolve(window.pdfjsLib); } catch (e) { reject(e); } };
+    sc.onerror = () => reject(new Error('Die PDF-Funktion konnte nicht geladen werden.'));
+    document.head.appendChild(sc);
+  });
+}
+async function pdfToImages(dataUrl, maxPages) {
+  const lib = await loadPdfJs();
+  const bin = atob(dataUrl.slice(dataUrl.indexOf(',') + 1)), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const pdf = await lib.getDocument({ data: bytes }).promise;
+  const n = Math.min(pdf.numPages, maxPages), out = [];
+  for (let i = 1; i <= n; i++) {
+    const page = await pdf.getPage(i), v1 = page.getViewport({ scale: 1 });
+    const vp = page.getViewport({ scale: Math.min(3, 1600 / Math.max(v1.width, v1.height)) });
+    const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: g, viewport: vp }).promise;
+    out.push(c.toDataURL('image/jpeg', 0.85));
+  }
+  return { images: out, total: pdf.numPages };
+}
 async function transcribe() {
   if (!st.photo || st.photoBusy) return;
   st.photoBusy = true; st.err = ''; render();
   const t0 = Date.now();
   try {
-    let text = '';
+    let text = '', note = '';
     if (!st.key) {
-      if (st.photoPdf) throw new Error('PDF-Dateien gehen nur mit eigenem Key. Bitte ein Foto (JPG/PNG) verwenden.');
       st.photoDemo = false;
-      const d = await callW('foto', { image: st.photo });
-      text = cleanOcr(d.content);
+      if (st.photoPdf) {
+        const pj = await pdfToImages(st.photo, 4);
+        const parts = [];
+        for (const im of pj.images) { const d = await callW('foto', { image: im }); const t = cleanOcr(d.content); if (t) parts.push(t); }
+        text = parts.join('\n\n');
+        if (text && pj.total > pj.images.length) note = 'Nur die ersten ' + pj.images.length + ' Seiten wurden gelesen.';
+      } else {
+        const d = await callW('foto', { image: st.photo });
+        text = cleanOcr(d.content);
+      }
       if (!text) throw new Error('Es wurde kein Text erkannt. Bitte ein schärferes Foto versuchen.');
     } else {
       st.photoDemo = false;
@@ -1191,6 +1224,7 @@ async function transcribe() {
     st.text = text; st.photoOrig = text; st.fromPhoto = true; st.photoOk = false; st.prev = null;
     resetResult();
     if (st.key && st.testmode) st.err = '';
+    if (note) st.err = note;
   } catch (e) {
     st.err = (e.message || String(e)) + (e instanceof TypeError ? ' (Netzwerkfehler: Verbindung oder Browser-Sperre?)' : '');
   }
