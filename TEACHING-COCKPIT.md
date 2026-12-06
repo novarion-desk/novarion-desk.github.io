@@ -48,3 +48,5 @@ Jede App hat zusätzlich eine eigene Datei (z. B. `ARBEITSWEISE.md` im Repo `gra
 
 - Seite `datenschutz.html` (Stand 22.11.2026, vorläufig `noindex`, ohne Namen; Kontakt über «Feedback»). Entwurf und Hinweise: Projekt-Dokument `datenschutz-entwurf-2026-11-22.md`.
 - Noch offen: Link «Datenschutz» im Fuss der Startseite (sobald die Hauptseite wieder aktiv ist) und in den Apps; eigene E-Mail-Adresse und Namen ergänzen, dann `noindex` entfernen; Schriften und Skripte selbst hosten.
+
+- 2026-12-06: Update-Hinweis («Neue Version verfügbar») in allen Apps vergleicht nur noch den Inhalt von sw.js (Versionsnummer) statt ETag/Datum. Das Banner erscheint nur, wenn sw.js geändert wurde, also bei jedem Push die Cache-/VERSION-Nummer erhöhen.
