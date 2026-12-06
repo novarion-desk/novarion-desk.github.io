@@ -754,7 +754,7 @@ function revealNext(n){try{const a=document.activeElement;if(a&&a.blur&&/INPUT|T
 document.addEventListener('click',e=>{const el=e.target.closest&&e.target.closest('[data-w="try"]');if(!el)return;setTimeout(()=>revealNext(el.querySelector('[data-a="tnext"],[data-x="new"]')),60);});
 function checkRound(){
   const R=S.R,t=R.tasks[R.i];if(R.answered)return;
-  let ok=false,mine='',right='',conf=null,typo=false;
+  let ok=false,mine='',right='',conf=null,typo=false,xnote='';
   if(t.typ==='anmalen'||t.typ==='anmalenlang'){
     const need=t.parts.map((p,i)=>p.f?i:-1).filter(i=>i>=0);
     if(need.some(i=>!R.paint[i])){document.getElementById('fb').innerHTML='<div class="fb err">Male zuerst alle Gruppen an.</div>';return;}
@@ -766,6 +766,9 @@ function checkRound(){
       else if(R.paint[i]==='kein'){b.classList.add('f-kein','p-kein');}});
     const BN2=t.brushNames||CN();mine=need.map(i=>(R.paint[i]?BN2[R.paint[i]]:'–')).join(', ');right=need.map(i=>BN2[t.parts[i].f]).join(', ');
     need.forEach(i=>{if(R.paint[i]!==t.parts[i].f)conf=[t.parts[i].f,R.paint[i]];});
+    if(t.allChips){const bad=idx.filter(i=>!t.parts[i].f&&R.paint[i]&&R.paint[i]!=='kein').slice(0,3);
+      if(bad.length)xnote=' <span class="typo">Zu viel angemalt: '+bad.map(i=>'«'+esc(t.parts[i].t.replace(/[.,!?;:]+$/,''))+'»').join(', ')+' '+(bad.length>1?'sind':'ist')+' kein Partikel. Probe: Partikel bleiben immer gleich. Lässt sich das Wort verändern, ist es etwas anderes (steigern: schlecht → schlechter = Adjektiv; beugen: Verb; Artikel davor: Nomen).</span>';}
+    document.querySelectorAll('.chip,.brush button').forEach(b=>b.disabled=true);
     document.querySelectorAll('.chip,.brush button').forEach(b=>b.disabled=true);
   }else if(t.cuts){
     const tg=new Set(t.cuts);ok=[...tg].every(i=>R.sel.has(i))&&[...R.sel].every(i=>tg.has(i));
@@ -796,7 +799,7 @@ function checkRound(){
     document.querySelectorAll('.sbox .hl').forEach(h=>{if(t.cats.length===1)h.classList.add('f-'+t.cats[0]);});
   }
   R.answered=true;R.hist.push({t,ok,mine,right,conf,typo});saveP(ok,t);noteError(t,ok);
-  document.getElementById('fb').innerHTML='<div class="fb '+(ok?'ok':'err')+'"><b>'+(ok?'✓ Richtig!':'✗ Nicht ganz richtig.')+'</b> '+(typo?'<span class="typo">Achte auf die Schreibweise: «'+esc(mine)+'» schreibt man «'+esc(plain(t.answer))+'». Das zählt trotzdem als richtig.</span> ':'')+t.why+fbX(t,ok,mine,right)+'</div>';
+  document.getElementById('fb').innerHTML='<div class="fb '+(ok?'ok':'err')+'"><b>'+(ok?'✓ Richtig!':'✗ Nicht ganz richtig.')+'</b> '+(typo?'<span class="typo">Achte auf die Schreibweise: «'+esc(mine)+'» schreibt man «'+esc(plain(t.answer))+'». Das zählt trotzdem als richtig.</span> ':'')+t.why+xnote+fbX(t,ok,mine,right)+'</div>';
   document.getElementById('checkBtn').hidden=true;document.getElementById('nextBtn').hidden=false;revealNext(document.getElementById('nextBtn'));
   {const kb=document.getElementById('kiBtn');if(kb){kb.hidden=false;kb.disabled=false;}}
 }
